@@ -1095,6 +1095,8 @@ async function loadAll(){
   D.targets={};(r[4].data||[]).forEach(function(x){D.targets[x.key]=Number(x.value)});
   D.master=r[5].data||[];D.mexp=r[6].data||[];
   try{var hr=await db.from('robot_health').select('*');D.health=hr.data||[];}catch(e){D.health=[];}
+  // Nov 28 (Nic: "we cant rely on me catching things by eye"): automatic source check - every contract/closing counted as Meta must have ad proof. null = check could not run.
+  try{var sa=await db.rpc('mkt_source_audit');D.srcAudit=sa.error?null:(sa.data||[]);}catch(e){D.srcAudit=null;}
   try{
     // fetch every call made to a lead's number, paged past the 1000-row cap
     var phSeen={},phones=[];
@@ -1353,6 +1355,18 @@ function render(){
       h+='<div class="sm" style="padding:2px 4px 10px;color:var(--text);cursor:pointer" onclick="var e=document.getElementById(\'rbExp\');e.style.display=e.style.display===\'none\'?\'block\':\'none\'">'+hDots+'<span style="color:var(--mut)">\u24d8 tap</span>'
        +'<div id="rbExp" style="display:none;color:var(--mut);margin-top:4px">These are your 3 automatic robots. Each dot = did it do its job on time?'+rbExpH+'</div></div>';
 
+      // ---- source check (Nov 28): loud red card when a deal is counted as Meta without ad proof ----
+      if(D.srcAudit===null||D.srcAudit===undefined){
+        h+='<div class="card" style="border:2px solid var(--red)"><h2 style="color:var(--red)">\u26a0\ufe0f Source check did not run</h2><div class="sm">The automatic check that keeps non-Meta deals out of these numbers could not run. Treat the Meta numbers below as unverified and tell Claude.</div></div>';
+      }else if(D.srcAudit.length){
+        var _saRev=D.srcAudit.reduce(function(a,x){return a+(Number(x.revenue_closed)||0)},0);
+        h+='<div class="card" style="border:2px solid var(--red)"><h2 style="color:var(--red)">\u26a0\ufe0f '+D.srcAudit.length+' deal'+(D.srcAudit.length===1?'':'s')+' counted as Meta without ad proof</h2>'
+         +'<div class="sm">The Meta numbers below may be overstated'+(_saRev?' by up to <b>'+fmt$(Math.round(_saRev))+'</b> collected':'')+'. Fix the lead source on each one, or tell Claude.</div>'
+         +D.srcAudit.map(function(x){return '<div class="sm" style="margin-top:6px"><b>'+esc(x.name||'(no name)')+'</b>'+(x.revenue_closed?' \u00b7 '+fmt$(Math.round(Number(x.revenue_closed))):'')+'<br><span class="mut">'+esc(x.reason||'')+'</span></div>'}).join('')
+         +'</div>';
+      }else{
+        h+='<div class="sm mut" style="padding:0 4px 10px">\ud83d\udfe2 Source check: every contract and closing counted as Meta has ad proof.</div>';
+      }
       h+='<div class="card"><h2>\ud83c\udfc6 All-time</h2>'
        +'<div style="display:flex;gap:10px;flex-wrap:wrap">'
        +'<div style="flex:1;min-width:100px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center"><div style="font-size:24px;font-weight:900;color:'+(aROAS==null?'var(--mut)':aROAS>=2?'var(--green)':aROAS>=1?'var(--gold)':'var(--red)')+'">'+(aROAS!=null?aROAS+'x':'\u2014')+'</div><div class="sm mut">ROAS \u00b7 all-time'+(aROAS==null?' (needs closed rev)':'')+'</div></div>'
