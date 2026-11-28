@@ -1200,7 +1200,10 @@ function rngPicker(){
 function setOwnView(v){OWN_VIEW=v;localStorage.setItem('cp_own_view',v);render()}
 function setExecTab(t){localStorage.setItem('cp_exec_tab',t);render()}
 // Leads with these sources are real deals but NOT ad-generated \u2014 they must never touch ad math (CPL, campaigns, Meta monthly)
-var NONAD={'Repeat':1,'Cold Call':1,'Referral':1};
+var NONAD={'Repeat':1,'Cold Call':1,'Referral':1,'Google':1};
+// Nov 28 fix (Nic: "counting cold call deals in a meta marketing section"): ad math is an ALLOW list, not a block list.
+// Only a lead labelled Meta (or blank / Duplicate, as before) counts as an ad lead; any other label - today's or a new one - stays out.
+function isNonAd(src){src=src||'';if(NONAD[src])return true;return !(src===''||src==='Meta'||src==='Duplicate');}
 // Oct 21 fix: timestamps (created_at etc.) are UTC - bucket them on the Chicago day, not the UTC day (leads after ~7pm landed on tomorrow / next month)
 var _CHI=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
 function chiDay(ts){if(!ts)return '';var s=String(ts);if(s.length<=10)return s;var d=new Date(s);return isNaN(d)?s.slice(0,10):_CHI.format(d)}
@@ -1216,7 +1219,7 @@ function bizCx(from,to){return (D.dd2||[]).filter(function(x){return x.stage==='
 function ownAgg(from,adOnly,to){
   var o={leads:0,dials:0,convos:0,talk:0,offers:0,contracts:0,assigned:0,closed:0,rev:0,pipeDeals:0,pipeRev:0,cycleDays:[],falls:0};
   (D.leads||[]).forEach(function(l){
-    if(adOnly&&NONAD[l.source||''])return;
+    if(adOnly&&isNonAd(l.source))return;
     var c=chiDay(l.created_at);
     if(inRange(c,from,to))o.leads++;
     if(inRange(l.contracted_on,from,to))o.contracts++;
@@ -1264,7 +1267,7 @@ function render(){
   // Oct 21 fix (Nic: "it doesnt say my meta info entirely for august and september"): master_monthly only holds SPEND from Aug 2026 on;
   // leads/dials/convos/offers/contracts/revenue for Aug+ come from the live tracker (ownAgg), so add them in instead of reading the zeros.
   var HT=hist.reduce(function(a,r){['spend','leads','dials','convos','offers','contracts','closed_rev'].forEach(function(k){if(k!=='spend'&&r.month>='2026-08')return;a[k]=(a[k]||0)+(Number(r[k])||0)});return a},{});
-  (function(){var lv=ownAgg('2026-08-01',true),lr=ownAgg('2026-08-01');HT.leads=(HT.leads||0)+lv.leads;HT.dials=(HT.dials||0)+lr.dials;HT.convos=(HT.convos||0)+lr.convos;HT.offers=(HT.offers||0)+lr.offers;HT.contracts=(HT.contracts||0)+lv.contracts;HT.closed_rev=(HT.closed_rev||0)+lr.rev;})();
+  (function(){var lv=ownAgg('2026-08-01',true),lr=ownAgg('2026-08-01');HT.leads=(HT.leads||0)+lv.leads;HT.dials=(HT.dials||0)+lr.dials;HT.convos=(HT.convos||0)+lr.convos;HT.offers=(HT.offers||0)+lr.offers;HT.contracts=(HT.contracts||0)+lv.contracts;HT.closed_rev=(HT.closed_rev||0)+lv.rev;})(); // Nov 28 fix: Meta closings only (lr.rev counted cold call + referral money)
 
   var h='<div style="display:flex;gap:8px;margin-bottom:14px">'
    +'<button class="btn '+(OWN_VIEW==='nic'?'g':'mut')+'" style="flex:1" onclick="setOwnView(\'nic\')">Nic Growth Dashboard</button>'
@@ -1325,7 +1328,7 @@ function render(){
       var _aS=0,_aL=0,_aR=0;
       // all spend from master_monthly; leads + revenue from master only before Aug 2026, live tracker from Aug 1 on (Oct 21 fix)
       hist.forEach(function(r){_aS+=Number(r.spend)||0;if(r.month>='2026-08')return;_aL+=Number(r.leads)||0;_aR+=Number(r.closed_rev)||0;});
-      (function(){var lv=ownAgg('2026-08-01',true),lr=ownAgg('2026-08-01');_aL+=lv.leads;_aR+=lr.rev;})();
+      (function(){var lv=ownAgg('2026-08-01',true),lr=ownAgg('2026-08-01');_aL+=lv.leads;_aR+=lv.rev;})(); // Nov 28 fix: all-time ROAS = Meta closings only (lr.rev counted cold call + referral money)
       var aROAS=(_aS>0&&_aR>0)?Math.round(_aR/_aS*10)/10:null;
       var aCPL=_aL?Math.round(_aS/_aL):null;
       var _cc=[]; // Oct 21 fix: the 5 Mar-Jul closes (22,22,35,77,16) are already in acq_leads - the hardcoded copy counted them twice
@@ -1407,7 +1410,7 @@ function render(){
       // ---- C: campaign command center ----
       var ads={};
       (D.leads||[]).forEach(function(l){
-        if(NONAD[l.source||''])return;
+        if(isNonAd(l.source))return;
         var k=(l.campaign||'').trim(); if(!k)return;
         if(!ads[k])ads[k]={leads:0,mLeads:0,claimed:0,contracts:0,closed:0,rev:0,fell:0};
         ads[k].leads++;
