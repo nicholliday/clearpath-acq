@@ -1257,6 +1257,262 @@ async function saveOwnExp(){
   await db.from('master_expenses').upsert([row],{onConflict:'month'});
   loadAll();
 }
+// ===== Finances (Nov 30 2026, Nic: "finances section in the owner app with one of the sub sections being commission tracking") =====
+// Sub-sections: P&L / money in and out, Commission tracker, Scaling forecaster.
+// Closings = closings_ledger (GHL truth). Rep payments = fin_rep_pay (RBC e-transfer receipts synced from Gmail daily + hand entries).
+// Per-deal overrides = fin_deal_comm. Both fin_ tables are owner-only in the database.
+var FIN={loaded:false,loading:false,pay:[],dc:{},fc:null,err:null,month:null,edit:null,del:null,msg:''};
+var FINVIEW=localStorage.getItem('cp_fin_view')||'pl';
+var FIN_CFG={fx:1.40,dispoRate:0.10,dispoRep:'Devon Markus',owner:'Nic Holliday',start:'2026-10-01',
+  // acq bracket = the rep's own closed revenue in the month (USD); the rate applies to the whole month
+  brackets:[[50000,0.10],[100000,0.12],[150000,0.14],[200000,0.16],[Infinity,0.17]]};
+var FIN_KINDS=[['advance','Advance'],['commission','Commission'],['bonus','Bonus'],['reimbursement','Reimbursement'],['other','Other'],['unreviewed','Needs a label']];
+var FIN_COUNTS={advance:1,commission:1,other:1,unreviewed:1}; // these come off commission earned; bonus + reimbursement do not
+function setFinView(v){FINVIEW=v;localStorage.setItem('cp_fin_view',v);render()}
+function finR2(n){return Math.round((Number(n)||0)*100)/100}
+function finC(n){return '$'+finR2(n).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function finU(n){return (n<0?'-':'')+'$'+Math.abs(Math.round(Number(n)||0)).toLocaleString()}
+function finPct(r){return (Math.round(r*1000)/10)+'%'}
+function finName(n){n=String(n||'').replace(/[,\s]+$/,'');var p=n.split(' - ');if(p.length>1){var a=p.slice(1).join(' - ');return a.indexOf('@')>=0?p[0]:a}return n}
+function finAddMonth(m,d){var p=m.split('-'),y=+p[0],mo=+p[1]-1+d;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+'-'+String(mo+1).padStart(2,'0')}
+function finBracket(rev){for(var i=0;i<FIN_CFG.brackets.length;i++){if(rev<=FIN_CFG.brackets[i][0])return FIN_CFG.brackets[i][1]}return 0.17}
+async function finLoad(){
+  if(FIN.loading)return;FIN.loading=true;
+  try{
+    var r=await Promise.all([db.from('fin_rep_pay').select('*').order('paid_on',{ascending:false}),db.from('fin_deal_comm').select('*'),kvGet('fin_fc')]);
+    if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
+    FIN.pay=r[0].data||[];FIN.dc={};(r[1].data||[]).forEach(function(x){FIN.dc[x.ledger_id]=x});
+    FIN.fc=r[2]||null;FIN.err=null;
+  }catch(e){FIN.err=''+((e&&e.message)||e)}
+  FIN.loaded=true;FIN.loading=false;render();
+}
+// one row per closing since the tracker start, with who earned what
+function finDeals(){
+  var leadRep={};(D.leads||[]).forEach(function(l){if(l.ghl_opp_id)leadRep[l.ghl_opp_id]=l.rep||''});
+  var rows=(D.ledger||[]).filter(function(x){return x.closed_on&&x.closed_on>=FIN_CFG.start}).map(function(x){
+    var o=FIN.dc[x.id]||{};
+    var acq=o.acq_rep!=null?o.acq_rep:(leadRep[x.ghl_opp_id]||'');if(acq==='Unassigned'||acq==='none')acq='';
+    var dis=o.dispo_rep!=null?o.dispo_rep:FIN_CFG.dispoRep;if(dis==='none')dis='';
+    return {id:x.id,name:finName(x.name),on:x.closed_on,m:x.closed_on.slice(0,7),fee:Number(x.fee)||0,acq:acq,dis:dis,
+      acqRateO:o.acq_rate!=null?Number(o.acq_rate):null,disRateO:o.dispo_rate!=null?Number(o.dispo_rate):null,
+      fx:o.fx!=null?Number(o.fx):FIN_CFG.fx,note:o.note||''};
+  });
+  var rev={};rows.forEach(function(r){if(r.acq&&r.acq!==FIN_CFG.owner){var k=r.acq+'|'+r.m;rev[k]=(rev[k]||0)+r.fee}});
+  rows.forEach(function(r){
+    var pa=!!r.acq&&r.acq!==FIN_CFG.owner,pd=!!r.dis&&r.dis!==FIN_CFG.owner;
+    r.acqRate=pa?(r.acqRateO!=null?r.acqRateO:finBracket(rev[r.acq+'|'+r.m])):0;
+    r.disRate=pd?(r.disRateO!=null?r.disRateO:FIN_CFG.dispoRate):0;
+    r.acqCad=finR2(r.fee*r.acqRate*r.fx);r.disCad=finR2(r.fee*r.disRate*r.fx);
+  });
+  rows.sort(function(a,b){return a.on<b.on?1:(a.on>b.on?-1:b.id-a.id)});
+  return rows;
+}
+function finReps(deals){
+  var s={},out=[];
+  function add(n){if(n&&n!==FIN_CFG.owner&&!s[n]){s[n]=1;out.push(n)}}
+  (D.reps||[]).forEach(add);add(FIN_CFG.dispoRep);deals.forEach(function(r){add(r.acq);add(r.dis)});(FIN.pay||[]).forEach(function(p){add(p.rep)});
+  return out;
+}
+function finRepSum(rep,deals){
+  var o={rep:rep,earned:0,month:0,counted:0,extra:0,lines:[],pays:[]},curM=monthStart().slice(0,7);
+  deals.forEach(function(r){
+    if(r.acq===rep&&r.acq!==FIN_CFG.owner){o.earned+=r.acqCad;if(r.m===curM)o.month+=r.acqCad;o.lines.push({r:r,role:'Acq',rate:r.acqRate,cad:r.acqCad})}
+    if(r.dis===rep&&r.dis!==FIN_CFG.owner){o.earned+=r.disCad;if(r.m===curM)o.month+=r.disCad;o.lines.push({r:r,role:'Dispo',rate:r.disRate,cad:r.disCad})}
+  });
+  (FIN.pay||[]).forEach(function(p){if(p.rep!==rep)return;o.pays.push(p);var a=Number(p.amount_cad)||0;if(FIN_COUNTS[p.kind])o.counted+=a;else o.extra+=a});
+  o.earned=finR2(o.earned);o.month=finR2(o.month);o.counted=finR2(o.counted);o.extra=finR2(o.extra);o.bal=finR2(o.earned-o.counted);
+  return o;
+}
+async function finSetKind(id,kind){var r=await db.from('fin_rep_pay').update({kind:kind}).eq('id',id);if(r.error){FIN.msg=r.error.message}FIN.loaded=false;finLoad()}
+async function finDelPay(id){
+  if(FIN.del!==id){FIN.del=id;render();return}
+  FIN.del=null;var r=await db.from('fin_rep_pay').delete().eq('id',id);if(r.error){FIN.msg=r.error.message}FIN.loaded=false;finLoad();
+}
+async function finAddPay(){
+  var g=function(i){return document.getElementById(i).value};
+  var amt=Number(g('fp_amt'));
+  if(!g('fp_rep')||!g('fp_on')||!(amt>0)){FIN.msg='Pick a rep, a date and an amount.';render();return}
+  var r=await db.from('fin_rep_pay').insert([{rep:g('fp_rep'),paid_on:g('fp_on'),amount_cad:amt,kind:g('fp_kind'),note:g('fp_note')||null,source:'manual'}]);
+  FIN.msg=r.error?r.error.message:'Saved.';FIN.loaded=false;finLoad();
+}
+function finEdit(id){FIN.edit=FIN.edit===id?null:id;render()}
+async function finSaveDeal(id){
+  var g=function(i){return document.getElementById(i).value};
+  var num=function(v,div){v=String(v).trim();return v===''?null:Number(v)/div};
+  var row={ledger_id:id,acq_rep:g('fd_acq'),dispo_rep:g('fd_dis'),acq_rate:num(g('fd_ar'),100),dispo_rate:num(g('fd_dr'),100),fx:num(g('fd_fx'),1),note:g('fd_note')||null,updated_at:new Date().toISOString()};
+  var r=await db.from('fin_deal_comm').upsert([row],{onConflict:'ledger_id'});
+  FIN.msg=r.error?r.error.message:'';FIN.edit=null;FIN.loaded=false;finLoad();
+}
+function finMonthStep(d){FIN.month=finAddMonth(FIN.month||monthStart().slice(0,7),d);render()}
+async function finSaveExp(){
+  var m=FIN.month||monthStart().slice(0,7);
+  var row={month:m,tools:Number(document.getElementById('oe_tools').value)||0,comp:Number(document.getElementById('oe_comp').value)||0,other:Number(document.getElementById('oe_other').value)||0};
+  var r=await db.from('master_expenses').upsert([row],{onConflict:'month'});
+  if(r.error){FIN.msg=r.error.message;render();return}
+  loadAll();
+}
+// money in / out for one month, all USD (rep pay is sent in CAD and converted at the standard rate)
+function finMonthPL(m){
+  var o={m:m,inn:0,ins:[],ads:0,payCad:0,pays:[],tools:0,comp:0,other:0};
+  (D.ledger||[]).forEach(function(x){if(x.closed_on&&x.closed_on.slice(0,7)===m){var f=Number(x.fee)||0;o.inn+=f;o.ins.push({on:x.closed_on,name:finName(x.name),fee:f})}});
+  o.ins.sort(function(a,b){return a.on<b.on?-1:1});
+  (D.master||[]).forEach(function(r){if(r.month===m)o.ads+=Number(r.spend)||0});
+  (FIN.pay||[]).forEach(function(p){if(String(p.paid_on).slice(0,7)===m){o.payCad+=Number(p.amount_cad)||0;o.pays.push(p)}});
+  o.pays.sort(function(a,b){return a.paid_on<b.paid_on?-1:1});
+  var e=(D.mexp||[]).filter(function(r){return r.month===m})[0]||{};
+  o.tools=Number(e.tools)||0;o.comp=Number(e.comp)||0;o.other=Number(e.other)||0;
+  o.payUsd=o.payCad/FIN_CFG.fx;o.otherTot=o.tools+o.comp+o.other;
+  o.out=o.ads+o.payUsd+o.otherTot;o.net=o.inn-o.out;
+  return o;
+}
+function finKindLabel(k){for(var i=0;i<FIN_KINDS.length;i++){if(FIN_KINDS[i][0]===k)return FIN_KINDS[i][1]}return k}
+function finPL(){
+  var curM=monthStart().slice(0,7),m=FIN.month||curM,P=finMonthPL(m);
+  var h='<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn mut" onclick="finMonthStep(-1)">‹</button><h2 style="margin:0">💵 Money in and out — '+fmtMonth(m)+'</h2><button class="btn mut" '+(m>=curM?'disabled style="opacity:.35"':'')+' onclick="finMonthStep(1)">›</button></div>'
+   +'<div class="tiles" style="margin-bottom:12px">'
+   +tile('Money in',finU(P.inn),P.ins.length+' closing'+(P.ins.length===1?'':'s'),'var(--green)')
+   +tile('Money out',finU(P.out),'ads + rep pay + other')
+   +tile('NET',finU(P.net),(P.inn?Math.round(P.net/P.inn*100)+'% margin':''),P.net>=0?'var(--green)':'var(--red)')
+   +'</div>';
+  h+='<div class="sm mut" style="font-weight:800;letter-spacing:.1em;margin:6px 0 2px">MONEY IN</div><table>';
+  if(!P.ins.length)h+='<tr><td class="mut">No closings this month</td><td></td></tr>';
+  P.ins.forEach(function(x){h+='<tr><td>'+esc(x.name)+' <span class="sm mut">'+x.on.slice(5)+'</span></td><td style="color:var(--green)">'+finU(x.fee)+'</td></tr>'});
+  h+='</table><div class="sm mut" style="font-weight:800;letter-spacing:.1em;margin:14px 0 2px">MONEY OUT</div><table>'
+   +'<tr><td>Ad spend</td><td>'+finU(P.ads)+'</td></tr>';
+  P.pays.forEach(function(p){h+='<tr><td>'+esc(p.rep.split(' ')[0])+' · '+esc(finKindLabel(p.kind))+' <span class="sm mut">'+String(p.paid_on).slice(5)+' · '+finC(p.amount_cad)+' CAD</span></td><td>'+finU((Number(p.amount_cad)||0)/FIN_CFG.fx)+'</td></tr>'});
+  if(P.tools)h+='<tr><td>Tools</td><td>'+finU(P.tools)+'</td></tr>';
+  if(P.comp)h+='<tr><td>Other pay</td><td>'+finU(P.comp)+'</td></tr>';
+  if(P.other)h+='<tr><td>Other</td><td>'+finU(P.other)+'</td></tr>';
+  h+='</table><div class="sm mut" style="margin-top:8px">All in USD. Rep pay is counted the month it was sent, converted at '+FIN_CFG.fx.toFixed(2)+'.</div></div>';
+  h+='<div class="card"><h2>Other expenses — '+fmtMonth(m)+'</h2>'
+   +'<div class="sm mut" style="margin-bottom:8px">Ad spend and BT / Devon pay fill in on their own. Enter everything else here.</div>'
+   +'<label>Tools $</label><input id="oe_tools" type="number" value="'+(P.tools||'')+'">'
+   +'<label>Other pay $ (anyone who is not BT or Devon)</label><input id="oe_comp" type="number" value="'+(P.comp||'')+'">'
+   +'<label>Other $</label><input id="oe_other" type="number" value="'+(P.other||'')+'">'
+   +'<button class="btn g" style="margin-top:8px;width:100%" onclick="finSaveExp()">Save expenses</button></div>';
+  h+='<div class="card"><h2>Last 6 months</h2><div style="overflow-x:auto"><table><tr><th>Month</th><th>In</th><th>Ads</th><th>Rep pay</th><th>Other</th><th>Net</th></tr>';
+  for(var i=5;i>=0;i--){var q=finMonthPL(finAddMonth(curM,-i));
+    h+='<tr><td>'+fmtMonth(q.m)+'</td><td>'+finU(q.inn)+'</td><td>'+finU(q.ads)+'</td><td>'+finU(q.payUsd)+'</td><td>'+finU(q.otherTot)+'</td><td style="font-weight:800;color:'+(q.net>=0?'var(--green)':'var(--red)')+'">'+finU(q.net)+'</td></tr>'}
+  h+='</table></div><div class="sm mut" style="margin-top:8px">Rep pay is tracked from Sep 2026. Other expenses only show for months you entered them.</div></div>';
+  return h;
+}
+function finComm(){
+  var deals=finDeals(),reps=finReps(deals),h='';
+  var kindSel=function(id,cur){return '<select style="width:auto;margin:0;padding:4px 6px;font-size:12px'+(cur==='unreviewed'?';border-color:var(--gold);color:var(--gold)':'')+'" onchange="finSetKind('+id+',this.value)">'+FIN_KINDS.map(function(k){return '<option value="'+k[0]+'"'+(k[0]===cur?' selected':'')+'>'+k[1]+'</option>'}).join('')+'</select>'};
+  reps.forEach(function(rep){
+    var S=finRepSum(rep,deals);
+    var bt=S.bal>0.005?tile('You owe '+esc(rep.split(' ')[0]),finC(S.bal),'CAD · pay this','var(--gold)')
+      :(S.bal<-0.005?tile(esc(rep.split(' ')[0])+' is ahead by',finC(-S.bal),'CAD · comes off his next commission','var(--amber)')
+      :tile('Balance','$0.00','all settled','var(--green)'));
+    h+='<div class="card"><h2>'+esc(rep)+'</h2><div class="tiles" style="margin-bottom:12px">'
+     +tile('Commission earned',finC(S.earned),finC(S.month)+' this month')
+     +tile('Sent so far',finC(S.counted),'advances + commission'+(S.extra?' · plus '+finC(S.extra)+' bonus/reimb.':''))
+     +bt+'</div>';
+    h+='<div class="sm mut" style="font-weight:800;letter-spacing:.1em;margin:6px 0 2px">DEALS CLOSED</div><div style="overflow-x:auto"><table><tr><th>Deal</th><th>Fee (USD)</th><th>Rate</th><th>Earned (CAD)</th></tr>';
+    if(!S.lines.length)h+='<tr><td class="mut" colspan="4">No closings yet</td></tr>';
+    S.lines.forEach(function(x){h+='<tr><td>'+esc(x.r.name)+' <span class="sm mut">'+x.r.on.slice(5)+' · '+x.role+'</span></td><td>'+finU(x.r.fee)+'</td><td>'+finPct(x.rate)+'</td><td style="font-weight:700">'+finC(x.cad)+'</td></tr>'});
+    h+='</table></div><div class="sm mut" style="font-weight:800;letter-spacing:.1em;margin:14px 0 2px">MONEY SENT</div><div style="overflow-x:auto"><table><tr><th>Date</th><th>Type</th><th>Amount (CAD)</th><th></th></tr>';
+    if(!S.pays.length)h+='<tr><td class="mut" colspan="4">Nothing sent yet</td></tr>';
+    S.pays.forEach(function(p){h+='<tr><td>'+esc(String(p.paid_on))+(p.note?'<div class="sm mut">'+esc(p.note)+'</div>':'')+'</td><td>'+kindSel(p.id,p.kind)+'</td><td style="font-weight:700">'+finC(p.amount_cad)+'</td><td><button class="btn '+(FIN.del===p.id?'d':'mut')+'" style="padding:3px 8px;margin:0;font-size:11px" onclick="finDelPay('+p.id+')">'+(FIN.del===p.id?'delete?':'×')+'</button></td></tr>'});
+    h+='</table></div></div>';
+  });
+  var repOpt=function(cur){return reps.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('')};
+  h+='<div class="card"><h2>Add a payment</h2><div class="sm mut" style="margin-bottom:8px">RBC e-transfers to BT and Devon are picked up from your Gmail once a day. Use this for anything paid another way.</div>'
+   +(FIN.msg?'<div class="sm" style="color:var(--gold);margin-bottom:8px">'+esc(FIN.msg)+'</div>':'')
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">'
+   +'<div><label>Rep</label><select id="fp_rep">'+repOpt('')+'</select></div>'
+   +'<div><label>Date</label><input id="fp_on" type="date" value="'+today()+'"></div>'
+   +'<div><label>Amount (CAD)</label><input id="fp_amt" type="number" step="0.01"></div>'
+   +'<div><label>Type</label><select id="fp_kind">'+FIN_KINDS.slice(0,5).map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</select></div>'
+   +'</div><label>Note</label><input id="fp_note" placeholder="optional">'
+   +'<button class="btn g" style="width:100%" onclick="finAddPay()">Save payment</button></div>';
+  h+='<div class="card"><h2>Who gets paid on each closing</h2><div class="sm mut" style="margin-bottom:8px">Acq rep comes from the lead. Dispo is Devon unless you change it. Tap edit to fix a deal.</div><div style="overflow-x:auto"><table><tr><th>Deal</th><th>Fee</th><th>Acq</th><th>Dispo</th><th></th></tr>';
+  var first=function(n){return n?esc(n.split(' ')[0]):'—'};
+  deals.forEach(function(r){
+    h+='<tr><td>'+esc(r.name)+' <span class="sm mut">'+r.on.slice(5)+'</span>'+(r.note?'<div class="sm mut">'+esc(r.note)+'</div>':'')+'</td><td>'+finU(r.fee)+'</td><td>'+first(r.acq)+(r.acqRate?' <span class="sm mut">'+finPct(r.acqRate)+'</span>':'')+'</td><td>'+first(r.dis)+(r.disRate?' <span class="sm mut">'+finPct(r.disRate)+'</span>':'')+'</td><td><button class="btn mut" style="padding:3px 8px;margin:0;font-size:11px" onclick="finEdit('+r.id+')">edit</button></td></tr>';
+    if(FIN.edit===r.id){
+      var all=[FIN_CFG.owner].concat(reps);
+      var sel=function(id,cur){return '<select id="'+id+'">'+all.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'<option value="none"'+(!cur?' selected':'')+'>Nobody</option></select>'};
+      h+='<tr><td colspan="5" style="text-align:left;background:var(--card2);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">'
+       +'<div><label>Acq rep</label>'+sel('fd_acq',r.acq)+'</div><div><label>Dispo rep</label>'+sel('fd_dis',r.dis)+'</div>'
+       +'<div><label>Acq rate % (blank = bracket)</label><input id="fd_ar" type="number" step="0.1" value="'+(r.acqRateO!=null?Math.round(r.acqRateO*1000)/10:'')+'"></div>'
+       +'<div><label>Dispo rate % (blank = 10)</label><input id="fd_dr" type="number" step="0.1" value="'+(r.disRateO!=null?Math.round(r.disRateO*1000)/10:'')+'"></div>'
+       +'<div><label>USD→CAD rate</label><input id="fd_fx" type="number" step="0.01" value="'+r.fx+'"></div>'
+       +'<div><label>Note</label><input id="fd_note" value="'+esc(r.note)+'"></div>'
+       +'</div><button class="btn g" onclick="finSaveDeal('+r.id+')">Save</button><button class="btn mut" onclick="finEdit('+r.id+')">Cancel</button></td></tr>';
+    }
+  });
+  h+='</table></div><div class="sm mut" style="margin-top:8px">Tracking starts Oct 2026. Acq brackets by the rep’s own closed revenue in the month: up to $50K 10% · $100K 12% · $150K 14% · $200K 16% · above 17%. Commission is paid in CAD at '+FIN_CFG.fx.toFixed(2)+'.</div></div>';
+  return h;
+}
+// ---- Scaling forecaster: what happens to revenue, payroll and net as ad spend scales ----
+var FIN_FC_FIELDS=[['spend','Ad spend, month 1 ($)'],['growth','Spend growth per month (%)'],['cpl','Cost per lead ($)'],['lpc','Leads per contract'],['close','Close rate (%)'],['fee','Avg fee ($)'],['lag','Months from contract to close'],['own','Contracts you sign yourself (%)'],['cap','Contracts one acq rep can sign / month'],['dispo','Dispo commission (%)'],['fixed','Other costs per month ($)'],['months','Months to forecast']];
+function finFcDefaults(ctx){
+  var curM=ctx.curM,prev=finAddMonth(curM,-1);
+  var sp=function(m){return (D.master||[]).filter(function(r){return r.month===m}).reduce(function(a,r){return a+(Number(r.spend)||0)},0)};
+  var s0=sp(curM),s1=sp(prev),spend=Math.max(s0,s1);
+  var cpl=(ctx.LAD.leads&&s0)?s0/ctx.LAD.leads:0;
+  var fees=(D.ledger||[]).filter(function(x){return x.closed_on&&x.closed_on>=finAddMonth(curM,-6)+'-01'&&Number(x.fee)>0}).map(function(x){return Number(x.fee)});
+  var fee=fees.length>=3?fees.reduce(function(a,b){return a+b},0)/fees.length:STD.avgFee;
+  var mine=0,tot=0;(D.leads||[]).forEach(function(l){if(inRange(l.contracted_on,curM+'-01')){tot++;if((l.rep||'')===FIN_CFG.owner)mine++}});
+  var e=(D.mexp||[]).filter(function(r){return r.month===curM})[0]||{};
+  // real close rate = closings in the last 3 months / contracts signed in the month before each (the 47% standard overstates it)
+  var cl=0,cn=0;for(var k=0;k<3;k++){(function(mm){cl+=(D.ledger||[]).filter(function(x){return x.closed_on&&x.closed_on.slice(0,7)===mm}).length;cn+=ownAgg(finAddMonth(mm,-1)+'-01',false,mm+'-01').contracts})(finAddMonth(curM,-k))}
+  var close=cn>=10?Math.round(cl/cn*100):Math.round(STD.closeRate*100);
+  return {spend:Math.round(spend)||20000,growth:20,cpl:Math.round(cpl)||45,lpc:STD.leadsPerContract,close:close,fee:Math.round(fee),lag:1,
+    own:tot?Math.round(mine/tot*100):30,cap:15,dispo:Math.round(FIN_CFG.dispoRate*100),fixed:(Number(e.tools)||0)+(Number(e.comp)||0)+(Number(e.other)||0),months:6};
+}
+function finFcRun(p,ctx){
+  var curM=ctx.curM,rows=[],cum=0,low=0,contracts={};
+  // contracts already signed feed the first month(s) of closings
+  for(var k=0;k<=3;k++){var m=finAddMonth(curM,-k);contracts[-k]=ownAgg(m+'-01',false,finAddMonth(m,1)+'-01').contracts}
+  var n=Math.max(1,Math.min(24,Math.round(p.months)||6)),lag=Math.max(0,Math.min(3,Math.round(p.lag)||0));
+  for(var i=1;i<=n;i++){
+    var spend=p.spend*Math.pow(1+p.growth/100,i-1),leads=p.cpl>0?spend/p.cpl:0,con=p.lpc>0?leads/p.lpc:0;
+    contracts[i]=con;
+    var src=contracts[i-lag]||0,closes=src*p.close/100,rev=closes*p.fee;
+    var hiredCon=con*(1-p.own/100),reps=Math.max(1,Math.ceil(hiredCon/(p.cap||15)-1e-9));
+    var hiredRev=rev*(1-p.own/100),acq=hiredRev*finBracket(hiredRev/reps),dis=rev*p.dispo/100;
+    var net=rev-spend-acq-dis-p.fixed;cum+=net;if(cum<low)low=cum;
+    rows.push({m:finAddMonth(curM,i),spend:spend,leads:leads,con:con,closes:closes,rev:rev,acq:acq,dis:dis,fixed:p.fixed,net:net,cum:cum,reps:reps});
+  }
+  return {rows:rows,low:low,total:cum};
+}
+async function finFcSave(){
+  var p={};FIN_FC_FIELDS.forEach(function(f){p[f[0]]=Number(document.getElementById('fc_'+f[0]).value)||0});
+  FIN.fc=p;render();await kvSet('fin_fc',p);
+}
+async function finFcReset(){FIN.fc=null;render();await kvSet('fin_fc',null)}
+function finForecast(ctx){
+  var d=finFcDefaults(ctx),p={};FIN_FC_FIELDS.forEach(function(f){p[f[0]]=(FIN.fc&&FIN.fc[f[0]]!=null)?FIN.fc[f[0]]:d[f[0]]});
+  var F=finFcRun(p,ctx),last=F.rows[F.rows.length-1];
+  var h='<div class="card"><h2>📈 Scaling forecaster</h2><div class="sm mut" style="margin-bottom:10px">Starts from your real numbers. Change anything, tap Update, and see what scaling ad spend does to revenue, payroll and net.</div>'
+   +'<div class="tiles" style="margin-bottom:12px">'
+   +tile(fmtMonth(last.m)+' revenue',finU(last.rev),Math.round(last.closes*10)/10+' closings')
+   +tile(fmtMonth(last.m)+' net',finU(last.net),'after ads, payroll, costs',last.net>=0?'var(--green)':'var(--red)')
+   +tile('Net over '+F.rows.length+' months',finU(F.total),F.low<0?'deepest dip '+finU(F.low):'never goes negative',F.total>=0?'var(--green)':'var(--red)')
+   +tile('Acq reps needed',last.reps,'by '+fmtMonth(last.m)+' · besides you')
+   +'</div><div style="overflow-x:auto"><table style="white-space:nowrap"><tr><th>Month</th><th>Ads</th><th>Leads</th><th>Contracts</th><th>Closings</th><th>Revenue</th><th>Acq pay</th><th>Dispo pay</th><th>Net</th><th>Running</th></tr>';
+  F.rows.forEach(function(r){h+='<tr><td>'+fmtMonth(r.m)+'</td><td>'+finU(r.spend)+'</td><td>'+Math.round(r.leads)+'</td><td>'+(Math.round(r.con*10)/10)+'</td><td>'+(Math.round(r.closes*10)/10)+'</td><td>'+finU(r.rev)+'</td><td>'+finU(r.acq)+'</td><td>'+finU(r.dis)+'</td><td style="font-weight:800;color:'+(r.net>=0?'var(--green)':'var(--red)')+'">'+finU(r.net)+'</td><td style="color:'+(r.cum>=0?'var(--text)':'var(--red)')+'">'+finU(r.cum)+'</td></tr>'});
+  h+='</table></div><div class="sm mut" style="margin-top:8px">All USD. Closings in a month come from contracts signed '+(Math.round(p.lag)||0)+' month(s) earlier × close rate; the first month uses contracts you already signed. Close rate starts at your real one: closings in the last 3 months \u00f7 contracts signed the month before. Acq pay uses your commission brackets on the reps’ share. Your own draw and taxes are not included.</div></div>';
+  h+='<div class="card"><h2>Assumptions</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">'
+   +FIN_FC_FIELDS.map(function(f){var live=d[f[0]],v=p[f[0]];return '<div><label>'+f[1]+(FIN.fc&&v!==live?' <span style="color:var(--gold)">· live: '+live+'</span>':'')+'</label><input id="fc_'+f[0]+'" type="number" step="any" value="'+v+'"></div>'}).join('')
+   +'</div><button class="btn g" style="width:100%" onclick="finFcSave()">Update forecast</button>'
+   +(FIN.fc?'<button class="btn mut" style="width:100%;margin-top:6px" onclick="finFcReset()">Reset to my live numbers</button>':'')
+   +'</div>';
+  return h;
+}
+function finRender(ctx){
+  var subs=[['pl','💵 P&L'],['comm','🤝 Commissions'],['fc','📈 Forecaster']];
+  var h='<div style="display:flex;gap:6px;margin-bottom:12px">'+subs.map(function(t){return '<button class="btn '+(FINVIEW===t[0]?'':'mut')+'" style="flex:1;padding:8px 4px;font-size:13px;margin:0" onclick="setFinView(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
+  if(!FIN.loaded){finLoad();return h+'<div class="card sm mut">Loading finances…</div>'}
+  if(FIN.err)return h+'<div class="card"><div class="warn">Could not load finance data: '+esc(FIN.err)+'</div><button class="btn mut" style="margin-top:8px" onclick="FIN.loaded=false;render()">Try again</button></div>';
+  if(!D.ledger)return h+'<div class="card sm mut">Loading closings…</div>';
+  if(FINVIEW==='comm')return h+finComm();
+  if(FINVIEW==='fc')return h+finForecast(ctx);
+  return h+finPL();
+}
+// ===== end Finances =====
 function render(){
   var el=document.getElementById('main');
   var m0=monthStart(), curM=m0.slice(0,7);
@@ -1277,7 +1533,7 @@ function render(){
    +'</div>';
 
   if(OWN_VIEW==='nic'){
-    var tabs=[['vision','\ud83d\udd2d Vision'],['plan','\ud83d\ude82 Plan'],['check','\u2705 Founder Checklist'],['me','\ud83c\udfaf ACQ REP NIC'],['mkt','\ud83d\udce3 Marketing'],['acq','\ud83d\udcde Acq'],['dispo','\ud83c\udff7 Dispo'],['funnel','\ud83c\udf0a Funnel'],['calc','\ud83e\uddee Calculator'],['money','\ud83d\udcb0 Money']];
+    var tabs=[['vision','\ud83d\udd2d Vision'],['plan','\ud83d\ude82 Plan'],['check','\u2705 Founder Checklist'],['me','\ud83c\udfaf ACQ REP NIC'],['mkt','\ud83d\udce3 Marketing'],['acq','\ud83d\udcde Acq'],['dispo','\ud83c\udff7 Dispo'],['funnel','\ud83c\udf0a Funnel'],['calc','\ud83e\uddee Calculator'],['money','\ud83d\udcb0 Finances']];
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+tabs.map(function(t){return '<button class="btn '+(NICTAB===t[0]?'g':'mut')+'" style="flex:1;min-width:96px;padding:8px 4px;font-size:13px" onclick="setNicTab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
 
     if(NICTAB==='mkt'){
@@ -2189,19 +2445,9 @@ function render(){
        +'<div class="sm mut" style="margin-top:8px">Assumptions (live, sharpen as data grows): CPL '+fmt$(Math.round(cplLive))+' \u00b7 avg fee '+fmt$(fee)+' \u00b7 close '+Math.round(CR*100)+'% \u00b7 '+LPC+' leads/contract \u00b7 dispo ratios from your plan.</div></div>';
     }
 
+    // Nov 30 (Nic): Money tab became Finances - P&L / money in and out, Commission tracker, Scaling forecaster (finRender above)
     if(NICTAB==='money'){
-      h+='<div class="card"><h2>\ud83d\udcb0 Money \u2014 '+fmtMonth(curM)+'</h2>'
-       +'<div class="tiles" style="margin-bottom:10px">'
-       +tile('Revenue',fmt$(L.rev),'closed this month')
-       +tile('Spend',fmt$(spend),'ads')
-       +tile('Expenses',fmt$(expTot),'tools+comp+other')
-       +tile('NET',fmt$(net),(L.rev?Math.round(net/L.rev*100)+'% margin':''),net>=0?'var(--green)':'var(--red)')
-       +'</div>'
-       +'<label>Tools $</label><input id="oe_tools" type="number" value="'+(exp.tools||'')+'">'
-       +'<label>Comp $</label><input id="oe_comp" type="number" value="'+(exp.comp||'')+'">'
-       +'<label>Other $</label><input id="oe_other" type="number" value="'+(exp.other||'')+'">'
-       +'<button class="btn g" style="margin-top:8px;width:100%" onclick="saveOwnExp()">Save expenses</button>'
-       +'<div class="sm mut" style="margin-top:8px">P&L trend + projected pipeline revenue build out next.</div></div>';
+      h+=finRender({curM:curM,L:L,LAD:LAD});
     }
 
   } else {
