@@ -463,12 +463,12 @@ function renderToday(){
   var n=Math.max(1,reps.length);
   var stats={};reps.forEach(function(rp){stats[rp]=repRange(rp,t)});
   function hm(min){return Math.floor(min/60)+'h '+(min%60)+'m'}
-  var bigSize=n>2?'min(11vw,96px)':'min('+Math.max(11,Math.floor(64/n))+'vw,96px)';
-  var smallSize=n>2?'min(5.5vw,44px)':'min('+Math.max(7,Math.floor(40/n))+'vw,54px)';
+  var bigSize=n>2?'min(12vw,96px)':'min('+Math.max(11,Math.floor(64/n))+'vw,96px)';
+  var smallSize=n>2?'min(5.5vw,54px)':'min('+Math.max(7,Math.floor(40/n))+'vw,54px)';
   // Nic, Dec 4: more room between the reps and between the rows
-  var colGap='gap:min(7vw,56px);padding:0 min(2vw,16px)';
+  var colGap='gap:min(5vw,90px);padding:0 min(2vw,24px)';
 
-  var h='<div class="kpi" style="padding:24px 8px 18px;border-radius:20px;min-height:calc(100vh - 170px);display:flex;flex-direction:column">';
+  var h='<div class="kpi" style="padding:24px 8px 18px;border-radius:20px;min-height:calc(100vh - 170px);display:flex;flex-direction:column;box-sizing:border-box;position:relative;left:50%;transform:translateX(-50%);width:min(1240px,calc(100vw - 1.6rem))">';
   h+=pbHTML();
 
   // rep name header row
@@ -588,7 +588,7 @@ function renderToday(){
         var hit=v>=15000;
         // same size as the other rows (Nic, Oct 19): compact $ so it fits big, full amount on the line under it
         var short=v>=1000?'$'+(Math.round(v/100)/10).toString().replace(/\.0$/,'')+'K':'$'+v;
-        return '<div style="flex:1;min-width:0;text-align:center"><span style="font-size:'+(n>2?'min(6.5vw,56px)':bigSize)+';font-weight:800;line-height:1;white-space:nowrap;color:'+(hit?'var(--green)':(lead?'var(--gold)':'var(--text)'))+'">'+short+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+'<div style="font-size:11px;color:var(--mut);margin-top:8px">'+fmt$(v)+' \u00b7 '+ncon[i]+' contract'+(ncon[i]===1?'':'s')+'</div></div>';
+        return '<div style="flex:1;min-width:0;text-align:center"><span style="font-size:'+(n>2?'min(7vw,96px)':bigSize)+';font-weight:800;line-height:1;white-space:nowrap;color:'+(hit?'var(--green)':(lead?'var(--gold)':'var(--text)'))+'">'+short+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+'<div style="font-size:11px;color:var(--mut);margin-top:8px">'+fmt$(v)+' \u00b7 '+ncon[i]+' contract'+(ncon[i]===1?'':'s')+'</div></div>';
       }).join('')+'</div>'
      +'</div>';
   })();
