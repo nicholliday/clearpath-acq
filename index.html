@@ -463,20 +463,22 @@ function renderToday(){
   var n=Math.max(1,reps.length);
   var stats={};reps.forEach(function(rp){stats[rp]=repRange(rp,t)});
   function hm(min){return Math.floor(min/60)+'h '+(min%60)+'m'}
-  var bigSize='min('+Math.max(11,Math.floor(64/n))+'vw,96px)';
-  var smallSize='min('+Math.max(7,Math.floor(40/n))+'vw,54px)';
+  var bigSize='min('+Math.max(11,Math.floor((n>2?40:64)/n))+'vw,96px)';
+  var smallSize=n>2?'min(6vw,54px)':'min('+Math.max(7,Math.floor(40/n))+'vw,54px)';
+  // Nic, Dec 4: more room between the reps and between the rows
+  var colGap='gap:min(4vw,36px);padding:0 min(2vw,16px)';
 
   var h='<div class="kpi" style="padding:24px 8px 18px;border-radius:20px;min-height:calc(100vh - 170px);display:flex;flex-direction:column">';
   h+=pbHTML();
 
   // rep name header row
-  h+='<div style="display:flex;margin-bottom:6px">'+reps.map(function(rp){
+  h+='<div style="display:flex;margin-bottom:14px;'+colGap+'">'+reps.map(function(rp){
     return '<div style="flex:1;text-align:center;font-size:min('+Math.max(4,Math.floor(10/n*2))+'vw,18px);font-weight:800;letter-spacing:.08em;color:var(--gold)">'+esc(rp.split(' ')[0]).toUpperCase()+'</div>';
   }).join('')+'</div>';
 
   var leadsToday=0;
   (D.leads||[]).forEach(function(l){ if(l.created_at && chiDay(l.created_at)===t) leadsToday++; });
-  h+='<div style="text-align:center;padding:6px 0 10px;border-bottom:1px solid var(--line)">'
+  h+='<div style="text-align:center;padding:6px 0 16px;border-bottom:1px solid var(--line)">'
    +'<span style="font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut)">\uD83D\uDCE5 LEADS TODAY </span>'
    +'<span style="font-size:26px;font-weight:800;color:var(--gold);margin-left:8px">'+leadsToday+'</span>'
    +'</div>';
@@ -530,9 +532,9 @@ function renderToday(){
     var best=Math.max.apply(null,vals);
     var teamV=vals.reduce(function(a,b){return a+b},0);
     var pct=target?Math.min(100,Math.round(teamV/target*100)):0;
-    h+='<div style="'+(ri>0?'border-top:1px solid var(--line);':'')+'padding:10px 0;flex:1;display:flex;flex-direction:column;justify-content:center">'
-     +'<div style="text-align:center;font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut);margin-bottom:8px">'+label+prTag(key,fmtFn)+'</div>'
-     +'<div style="display:flex;align-items:baseline">'+reps.map(function(rp,i){
+    h+='<div style="'+(ri>0?'border-top:1px solid var(--line);':'')+'padding:18px 0;flex:1;display:flex;flex-direction:column;justify-content:center">'
+     +'<div style="text-align:center;font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut);margin-bottom:14px">'+label+prTag(key,fmtFn)+'</div>'
+     +'<div style="display:flex;align-items:baseline;'+colGap+'">'+reps.map(function(rp,i){
         var v=vals[i], lead=v===best&&v>0;
         var disp=fmtFn?fmtFn(v):v;
         var prT=target?target/reps.length:0;
@@ -553,12 +555,12 @@ function renderToday(){
         if(key==='contracts')metaBits.push((stats[rp].mcontracts||0)+' meta');
         var pb=(PRSBY[rp]||{})[key];
         if(pb&&pb.v)metaBits.push('\ud83c\udfc6 best '+(fmtFn?fmtFn(pb.v):pb.v));
-        var metaTag=metaBits.length?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+metaBits.join(' \u00b7 ')+'</div>':'';
+        var metaTag=metaBits.length?'<div style="font-size:11px;color:var(--mut);margin-top:8px">'+metaBits.join(' \u00b7 ')+'</div>':'';
         var numStyle;
         if(pctR==null){numStyle='color:'+(lead?'var(--gold)':'var(--text)');}
         else if(pctR>=100){numStyle='color:var(--green)';}
         else{var fillH=Math.round(pctR*0.72);numStyle='background:linear-gradient(to top,var(--gold) 0%,var(--gold) '+fillH+'%,#55627a '+fillH+'%,#55627a 100%);-webkit-background-clip:text;background-clip:text;color:transparent';}
-        return '<div style="flex:1;text-align:center"><span style="font-size:'+(fmtFn?smallSize:bigSize)+';font-weight:800;line-height:1;'+numStyle+'">'+disp+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+metaTag+'</div>';
+        return '<div style="flex:1;min-width:0;text-align:center"><span style="font-size:'+(fmtFn?smallSize:bigSize)+';font-weight:800;line-height:1;white-space:nowrap;'+numStyle+'">'+disp+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+metaTag+'</div>';
       }).join('')+'</div>'
      +'</div>';
   }
@@ -578,15 +580,15 @@ function renderToday(){
       return Math.round(s);
     });
     var best=Math.max.apply(null,projs);
-    h+='<div style="border-top:1px solid var(--line);padding:10px 0;flex:1;display:flex;flex-direction:column;justify-content:center">'
-     +'<div style="text-align:center;font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut);margin-bottom:8px">\uD83D\uDCC8 PROFIT LOCKED TODAY <span style="font-size:10px;font-weight:600">\ud83c\udfc6 PR $150K</span></div>'
-     +'<div style="display:flex;align-items:baseline">'+reps.map(function(rp,i){
+    h+='<div style="border-top:1px solid var(--line);padding:18px 0;flex:1;display:flex;flex-direction:column;justify-content:center">'
+     +'<div style="text-align:center;font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut);margin-bottom:14px">\uD83D\uDCC8 PROFIT LOCKED TODAY <span style="font-size:10px;font-weight:600">\ud83c\udfc6 PR $150K</span></div>'
+     +'<div style="display:flex;align-items:baseline;'+colGap+'">'+reps.map(function(rp,i){
         var v=projs[i], lead=v===best&&v>0;
         // Nic (Nov 2): profit locked today turns green at $15K or more (the crown still marks the top rep)
         var hit=v>=15000;
         // same size as the other rows (Nic, Oct 19): compact $ so it fits big, full amount on the line under it
         var short=v>=1000?'$'+(Math.round(v/100)/10).toString().replace(/\.0$/,'')+'K':'$'+v;
-        return '<div style="flex:1;text-align:center"><span style="font-size:'+bigSize+';font-weight:800;line-height:1;color:'+(hit?'var(--green)':(lead?'var(--gold)':'var(--text)'))+'">'+short+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+fmt$(v)+' \u00b7 '+ncon[i]+' contract'+(ncon[i]===1?'':'s')+'</div></div>';
+        return '<div style="flex:1;min-width:0;text-align:center"><span style="font-size:'+(n>2?'min(7.5vw,56px)':bigSize)+';font-weight:800;line-height:1;white-space:nowrap;color:'+(hit?'var(--green)':(lead?'var(--gold)':'var(--text)'))+'">'+short+'</span>'+(lead?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+'<div style="font-size:11px;color:var(--mut);margin-top:8px">'+fmt$(v)+' \u00b7 '+ncon[i]+' contract'+(ncon[i]===1?'':'s')+'</div></div>';
       }).join('')+'</div>'
      +'</div>';
   })();
