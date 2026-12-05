@@ -79,8 +79,57 @@ var OWN_VIEW=localStorage.getItem('cp_own_view')||'nic';
 var NICTAB=localStorage.getItem('cp_nic_tab')||'funnel';if(NICTAB==='home')NICTAB='funnel';
 var VS={loaded:false,txt:''},VS_T=null;
 async function loadVS(){var v=await kvGet('vision');VS.txt=(v&&v.txt)||'';VS.loaded=true;render()}
+// ---- Hiring tab (Dec 5, Nic: "the metrics ... to hire a rock star"): GHL RECRUITING pipeline -> recruit_candidates (edge fn recruit-sync, every 15 min) ----
+var HR={loaded:false,rows:[],err:null};
+async function loadHR(){var r=await db.from('recruit_candidates').select('*').limit(5000);HR.rows=r.data||[];HR.err=r.error?r.error.message:null;HR.loaded=true;render()}
+function hrRender(){
+  if(HR.err)return '<div class="card warn">Hiring data could not load: '+esc(HR.err)+'</div>';
+  var R=HR.rows,n=R.length;
+  if(!n)return '<div class="card sm mut">No candidates synced yet. The RECRUITING pipeline in GHL syncs every 15 minutes.</div>';
+  function cnt(k){return R.filter(function(x){return x[k]}).length}
+  var F=[['Applied',n],['Contacted',cnt('contacted_at')],['Replied',cnt('replied_at')],['Shortlisted',cnt('shortlisted_at')],['Interview',cnt('interview_at')],['Offer',cnt('offer_at')],['Hired',cnt('hired_at')]];
+  var hired=F[6][1],kept=R.filter(function(x){return x.stage==='Hired'}).length;
+  function per(v){return hired?(Math.round(v/hired*10)/10).toLocaleString():'—'}
+  function med(a){if(!a.length)return null;a.sort(function(x,y){return x-y});var m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
+  function hrs(a,b){return (Date.parse(b)-Date.parse(a))/36e5}
+  var c1=med(R.filter(function(x){return x.contacted_at}).map(function(x){return hrs(x.applied_at,x.contacted_at)}).filter(function(v){return v>1/60})); // < 1 min = imported straight into Contacted
+  var c2=med(R.filter(function(x){return x.contacted_at&&x.replied_at&&x.replied_at>x.contacted_at}).map(function(x){return hrs(x.contacted_at,x.replied_at)}));
+  var rr=F[1][1]?Math.round(F[2][1]/F[1][1]*1000)/10:null, vids=R.filter(function(x){return x.video}).length;
+  var synced=R.reduce(function(a,x){return x.synced_at>a?x.synced_at:a},'');
+  function kpi(v,l){return '<div class="kpi"><div class="v">'+v+'</div><div class="l">'+l+'</div></div>'}
+  var h='<div style="font-family:\'Space Grotesk\',Inter,sans-serif;font-weight:800;color:var(--gold);font-size:clamp(26px,4vw,44px);letter-spacing:.04em;line-height:1;margin:6px 0 6px">HIRING</div>'
+   +'<div class="sm mut" style="margin-bottom:14px">Acq rep recruiting, live from GHL RECRUITING. '+n.toLocaleString()+' applicants → '+hired+' hired'+(hired&&kept<hired?' ('+(hired-kept)+' didn’t work out)':'')+'.</div>';
+  h+='<div class="card"><div class="brand" style="margin-bottom:10px">WHAT IT TAKES TO LAND ONE HIRE</div>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">'
+   +kpi(per(F[0][1]),'APPLICANTS / HIRE')+kpi(per(F[2][1]),'REPLIES / HIRE')+kpi(per(F[3][1]),'SHORTLISTED / HIRE')+kpi(per(F[5][1]),'OFFERS / HIRE')
+   +'</div><div class="sm mut" style="margin-top:8px">'+(hired<3?'Based on '+hired+' hire'+(hired===1?'':'s')+' so far — firms up each round.':'Across '+hired+' hires.')+'</div></div>';
+  var mx=F[0][1]||1;
+  h+='<div class="card"><div class="brand" style="margin-bottom:10px">FUNNEL</div>'
+   +F.map(function(f,i){var pct=i&&F[i-1][1]?Math.round(f[1]/F[i-1][1]*1000)/10:null;var w=Math.max(1.5,f[1]/mx*100);
+     return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="width:86px;font-size:13px">'+f[0]+'</div>'
+      +'<div style="flex:1;background:var(--card2);border-radius:6px;height:22px;position:relative"><div style="width:'+w+'%;height:100%;background:'+(i===6?'var(--green)':'var(--gold)')+';border-radius:6px"></div></div>'
+      +'<div style="width:112px;text-align:right;font-size:13px;font-weight:700">'+f[1].toLocaleString()+(pct!=null?' <span class="mut sm">('+pct+'%)</span>':'')+'</div></div>'}).join('')
+   +'<div class="sm mut" style="margin-top:6px">% = of the step before. Counted if they ever reached that stage or a later one.</div></div>';
+  h+='<div class="card"><div class="brand" style="margin-bottom:10px">SPEED</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">'
+   +kpi(c1==null?'—':(Math.round(c1*10)/10)+'h','APPLY → FIRST TEXT (MED)')+kpi(c2==null?'—':(Math.round(c2*10)/10)+'h','TEXT → REPLY (MED)')
+   +kpi(rr==null?'—':rr+'%','REPLY RATE')+kpi(vids,'VIDEOS TAGGED')+'</div>'
+   +'<div class="sm mut" style="margin-top:8px">Videos = contacts tagged video-received in GHL. Tag every video pitch so this counts them all.</div></div>';
+  var wk={};R.forEach(function(x){var d=new Date(x.applied_at),dy=(d.getUTCDay()+6)%7;var k=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-dy)).toISOString().slice(0,10);wk[k]=(wk[k]||0)+1});
+  var ks=Object.keys(wk).sort().slice(-8),wmx=Math.max.apply(null,ks.map(function(k){return wk[k]}).concat([1]));
+  h+='<div class="card"><div class="brand" style="margin-bottom:10px">NEW APPLICANTS BY WEEK</div><div style="display:flex;align-items:flex-end;gap:8px;height:120px">'
+   +ks.map(function(k){return '<div style="flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div class="sm" style="font-weight:700">'+wk[k]+'</div><div style="height:'+Math.max(3,wk[k]/wmx*90)+'px;background:var(--blue);border-radius:4px 4px 0 0"></div><div class="sm mut" style="margin-top:4px">'+new Date(k+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+'</div></div>'}).join('')
+   +'</div></div>';
+  var keep={'Offer Made':5,'Interview Booked':4,'1/100 Candidate':3,'Potential Hire':3,'Replied':2};
+  var act=R.filter(function(x){return keep[x.stage]}).sort(function(a,b){return keep[b.stage]-keep[a.stage]||(a.stage_since<b.stage_since?1:-1)});
+  h+='<div class="card"><div class="brand" style="margin-bottom:10px">STILL IN PLAY ('+act.length+')</div>'
+   +(act.length?act.map(function(x){var d=Math.floor((Date.now()-Date.parse(x.stage_since))/864e5);
+      return '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div><b>'+esc(x.name)+'</b>'+(x.video?' <span class="sm" style="color:var(--gold)">▶ video</span>':'')+'<div class="sm mut">Applied '+new Date(x.applied_at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</div></div><div style="text-align:right"><div style="font-size:13px;font-weight:700;color:'+(keep[x.stage]>=3?'var(--gold)':'var(--text)')+'">'+esc(x.stage)+'</div><div class="sm mut">'+d+'d in stage</div></div></div>'}).join(''):'<div class="sm mut">Nobody past Contacted right now.</div>')
+   +'</div>';
+  h+='<div class="sm mut" style="text-align:center">Synced from GHL '+(synced?new Date(synced).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')+' · every 15 min · <a href="#" onclick="HR.loaded=false;render();return false" style="color:var(--gold)">reload</a></div>';
+  return h;
+}
 function vsSave(t){VS.txt=t;var st=document.getElementById('vs_st');if(st)st.textContent='Saving\u2026';clearTimeout(VS_T);VS_T=setTimeout(async function(){await kvSet('vision',{txt:VS.txt,at:new Date().toISOString()});var st2=document.getElementById('vs_st');if(st2)st2.textContent='Saved'},700)}
-function setNicTab(t){NICTAB=t;if(t==='plan'&&typeof PL!=='undefined')PL.loaded='';localStorage.setItem('cp_nic_tab',t);render()}
+function setNicTab(t){NICTAB=t;if(t==='plan'&&typeof PL!=='undefined')PL.loaded='';if(t==='hire'&&typeof HR!=='undefined')HR.loaded=false;localStorage.setItem('cp_nic_tab',t);render()}
 // Nic's personal plan (August sheet): daily 160 dials / 43 convos / 262m talk / 6 offers ; month 20 contracts / $400K
 var NETGOAL=Number(localStorage.getItem('cp_net_goal'))||50000;
 function saveNetGoal(){var v=Number(document.getElementById('ng_in').value)||0;if(v>0){NETGOAL=v;localStorage.setItem('cp_net_goal',v);render()}}
@@ -1535,7 +1584,7 @@ function render(){
    +'</div>';
 
   if(OWN_VIEW==='nic'){
-    var tabs=[['vision','\ud83d\udd2d Vision'],['plan','\ud83d\ude82 Plan'],['check','\u2705 Founder Checklist'],['me','\ud83c\udfaf ACQ REP NIC'],['mkt','\ud83d\udce3 Marketing'],['acq','\ud83d\udcde Acq'],['dispo','\ud83c\udff7 Dispo'],['funnel','\ud83c\udf0a Funnel'],['calc','\ud83e\uddee Calculator'],['money','\ud83d\udcb0 Finances']];
+    var tabs=[['vision','\ud83d\udd2d Vision'],['plan','\ud83d\ude82 Plan'],['check','\u2705 Founder Checklist'],['me','\ud83c\udfaf ACQ REP NIC'],['mkt','\ud83d\udce3 Marketing'],['acq','\ud83d\udcde Acq'],['dispo','\ud83c\udff7 Dispo'],['funnel','\ud83c\udf0a Funnel'],['hire','\ud83e\uddf2 Hiring'],['calc','\ud83e\uddee Calculator'],['money','\ud83d\udcb0 Finances']];
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+tabs.map(function(t){return '<button class="btn '+(NICTAB===t[0]?'g':'mut')+'" style="flex:1;min-width:96px;padding:8px 4px;font-size:13px" onclick="setNicTab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
 
     if(NICTAB==='mkt'){
@@ -2306,6 +2355,10 @@ function render(){
 
     }
 
+    if(NICTAB==='hire'){
+      if(!HR.loaded){loadHR();h+='<div class="card sm mut">Loading hiring\u2026</div>';}
+      else h+=hrRender();
+    }
     if(NICTAB==='funnel'){
       function frow(lbl,val,sub,conv){return '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row"><span style="font-weight:800">'+lbl+'</span><span style="font-weight:800">'+val+'</span></div>'+(sub?'<div class="sm mut">'+sub+'</div>':'')+(conv?'<div class="sm" style="color:var(--gold)">\u2193 '+conv+'</div>':'')+'</div>'}
       // Nov 5 (Nic): date filter on the whole-business funnel
