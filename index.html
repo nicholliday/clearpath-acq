@@ -160,7 +160,7 @@ function callBarRep(){
   var m=String(ME||'').toLowerCase();
   if(m.indexOf('bt')===0||m.indexOf('bendu')>=0)return 'bt';
   if(m.indexOf('nic')===0)return 'nic';
-  // Dec 4: any other rep (Gray) sees only bookings made for them, never Nic's
+  // Dec 4: any other rep sees only bookings made for them, never Nic's
   return m.split(' ')[0]||'nic';
 }
 async function callBarFetch(){
