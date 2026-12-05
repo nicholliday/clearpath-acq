@@ -750,8 +750,8 @@ async function loadPL(){
       var _pa=new Date(a1+'T00:00:00Z');_pa.setUTCDate(_pa.getUTCDate()-1);var _pb=new Date(nx2+'T00:00:00Z');_pb.setUTCDate(_pb.getUTCDate()+1);
       var rl=await db.from('acq_leads').select('id,created_at').or('source.is.null,source.neq.Duplicate').gte('created_at',_pa.toISOString()).lt('created_at',_pb.toISOString());F.leads=(rl.data||[]).filter(function(x){var c=chiDay(x.created_at);return c>=a1&&c<nx2}).length;
       var ra=await db.from('acq_activity').select('rep,dials,convos').gte('on_date',a1).lt('on_date',nx2);
-      // Dec 4: each rep on the acq team gets their own count (dials_gray, contracts_gray, ...); only Nic's own land in _nic
-      var plRepKey=function(rep){var n=String(rep||'');if(/bt|bendu/i.test(n))return 'bt';if(/^nic/i.test(n)||(D.reps||[]).indexOf(n)<0)return 'nic';return n.split(' ')[0].toLowerCase()};
+      // Dec 4: each rep gets their own count (dials_<first name>, ...), including reps who have left; only Nic's own and unassigned land in _nic
+      var plRepKey=function(rep){var n=String(rep||'');if(/bt|bendu/i.test(n))return 'bt';if(/^nic/i.test(n)||!n.trim()||/^unassigned$/i.test(n))return 'nic';return n.split(' ')[0].toLowerCase()};
       F.dials_nic=0;F.dials_bt=0;F.convos=0;
       (ra.data||[]).forEach(function(r){
         var d=Number(r.dials)||0;F.convos+=Number(r.convos)||0;
