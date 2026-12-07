@@ -751,9 +751,14 @@ async function loadPL(){
           PL.sync[it.id]=(rv.data||[]).reduce(function(a,r){return a+(Number(r.revenue_closed)||0)},0);
         }else if(it.sync==='assigned'){
           PL.sync[it.id]=bizAsn(since,nx);
+        }else if(it.sync==='rep_comm'){
+          // Dec 7 2026: a rep's acq commission (USD) = his closed fees this month x his bracket rate (FIN_CFG.brackets)
+          var rrc=await db.from('acq_leads').select('rep,revenue_closed').gte('closed_on',since).lt('closed_on',nx);
+          var want=String(it.rep||'').toLowerCase(),repRev=(rrc.data||[]).filter(function(r){var n=String(r.rep||'');return want==='bt'?/bt|bendu/i.test(n):n.toLowerCase().indexOf(want)===0}).reduce(function(a,r){return a+(Number(r.revenue_closed)||0)},0);
+          PL.sync[it.id]=repRev>0?Math.round(repRev*finBracket(repRev)):0;
         }
       }catch(e){}
-      if(it.factor&&PL.sync[it.id]!=null)PL.sync[it.id]=Math.round(PL.sync[it.id]*Number(it.factor));
+      if(it.sync!=='rep_comm'&&it.factor&&PL.sync[it.id]!=null)PL.sync[it.id]=Math.round(PL.sync[it.id]*Number(it.factor));
     }
   }
   PL.fx=null;
