@@ -1210,8 +1210,6 @@ async function loadAll(){
       var _b=await allRows('dispo_deal_buyers','id,stage,touched_at,offer_at,walked_at');D.ddb=_b.data||[];
       var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at');D.dd2=_d.data||[];
       var _l=await allRows('closings_ledger','*');D.ledger=_l.data||[];
-      // Dec 19 (Nic: valid leads in the funnel): Spark phone / property address / stage for each lead, from tom_leads
-      try{var _tl=await allRows('tom_leads','contact_id,phone,address,stage','contact_id');D.tomL={};(_tl.data||[]).forEach(function(x){D.tomL[x.contact_id]=x})}catch(e){D.tomL=D.tomL||{}}
       var _ms=await db.from('meta_spend_daily').select('day,spend,clicks,impressions').limit(5000);D.mday=_ms.data||[]; // Meta spend per day (meta-sync, hourly)
       var _ba=await db.from('dispo_buyers').select('id,added_to_list_at,not_a_buyer,merged_into').not('added_to_list_at','is',null).limit(10000);D.dbuyers=_ba.data||[];
       var _at=await db.from('acq_texts_daily').select('day,texts').limit(5000);D.acqtx=_at.data||[]; // all outbound seller texts (Tom bot + reps + automations), Devon excluded
@@ -2429,12 +2427,6 @@ function render(){
       var FC=0,clkOk=false;(D.mday||[]).forEach(function(x){if(x.clicks!=null&&inRange(String(x.day).slice(0,10),FR.from,FR.to)){FC+=Number(x.clicks)||0;clkOk=true}});
       var FI=0,impOk=false;(D.mday||[]).forEach(function(x){if(x.impressions!=null&&inRange(String(x.day).slice(0,10),FR.from,FR.to)){FI+=Number(x.impressions)||0;impOk=true}}); // Nov 17: impressions (times the ads were shown)
       var adLeads=(function(){var f2=FR.from>'2026-08-01'?FR.from:'2026-08-01';var n=(!FR.to||FR.to>f2)?ownAgg(f2,true,FR.to).leads:0;(D.master||[]).forEach(function(r){if(r.source==='meta'&&r.month&&r.month<'2026-08'){var m0r=r.month+'-01';if(m0r>=FR.from&&(!FR.to||m0r<FR.to))n+=Number(r.leads)||0}});return n})();
-      // Dec 19 (Nic: "valid lead" step): real phone (10-11 digits) + property address, not a test name, not Spam / Bad Number in Spark.
-      // Duplicates are already left out of D.leads. Meta leads only, Aug 2026 on (earlier months have no per-lead data).
-      var isValidLead=function(l){var t=(D.tomL||{})[l.ghl_contact_id]||{};var ph=String(t.phone||l.phone||'').replace(/\D/g,'');if(ph.length<10||ph.length>11)return false;
-        if(!String(t.address||l.address||'').trim())return false;if(/\b(test|testing|asdf)\b/i.test(l.name||''))return false;if(/spam|bad number/i.test(t.stage||''))return false;return true};
-      var vFrom=FR.from>'2026-08-01'?FR.from:'2026-08-01',vPart=FR.from<'2026-08-01';
-      var vLeads=0,vAll=0;(D.leads||[]).forEach(function(l){if(isNonAd(l.source))return;var c=chiDay(l.created_at);if(!inRange(c,vFrom,FR.to))return;vAll++;if(isValidLead(l))vLeads++});
       // Dec 19 (Nic: "sellable leads" - the same rule as Marketing > Lead Quality): in our market, or outside it but sellable. Monthly only.
       // Dec 19 fix (Nic: "it says loading"): light loader - only the monthly lead-quality rows + lq_geo.json, not the whole Lead Quality page
       if(LQ.state==='ok'){FNLQ.rows=LQ.rows;FNLQ.state='ok'}else if(!FNLQ.state)loadFnLQ();
@@ -2476,8 +2468,7 @@ function render(){
          {v:(impOk?FI.toLocaleString():'\u2014'),l:'impressions',s:(impOk&&FI&&spendExact&&FS?'$'+(FS/FI*1000).toFixed(0)+' per 1,000':''),f:'#d6aa2e'},
          {v:(clkOk?FC.toLocaleString():'\u2014'),l:'clicks',s:[(clkOk&&impOk&&FI?(FC*100/FI).toFixed(1)+'% of impressions':''),(clkOk&&FC&&spendExact&&FS?'$'+(FS/FC).toFixed(2)+' per click':'')].filter(Boolean).join(' \u00b7 '),f:'#d6aa2e'},
          {v:FL.leads,l:'leads',s:[(spendExact&&adLeads&&FS?fmt$(Math.round(FS/adLeads))+' CPL':''),(clkOk&&FC&&adLeads?Math.round(adLeads*100/FC)+'% of clicks':'')].filter(Boolean).join(' \u00b7 '),f:'#d6aa2e'},
-         {v:vLeads,l:'valid leads',s:[(vAll?pc(vLeads,vAll)+' of Meta leads':''),(!vPart&&spendExact&&FS&&vLeads?fmt$(Math.round(FS/vLeads))+' each':''),(vPart?'since Aug':'')].filter(Boolean).join(' \u00b7 '),f:'#d6aa2e'},
-         {v:(sOk?sN:'\u2014'),l:'sellable leads',s:(sOk?[(vLeads&&!vPart?pc(sN,vLeads)+' of valid':''),(spendExact&&FS&&sN?fmt$(Math.round(FS/sN))+' each':'')].filter(Boolean).join(' \u00b7 '):(!sWhole?'whole months only':(FNLQ.state==='err'?'could not load':'loading'))),f:'#d6aa2e'},
+         {v:(sOk?sN:'\u2014'),l:'sellable leads',s:(sOk?[(adLeads?pc(sN,adLeads)+' of leads':''),(spendExact&&FS&&sN?fmt$(Math.round(FS/sN))+' each':'')].filter(Boolean).join(' \u00b7 '):(!sWhole?'whole months only':(FNLQ.state==='err'?'could not load':'loading'))),f:'#d6aa2e'},
          {v:aTexts.toLocaleString(),l:'acq texts',f:'#7a6019'},
          {v:FL.dials.toLocaleString(),l:'dials',f:'#7a6019'},
          {v:claimed,l:'claimed',s:(FL.leads?pc(claimed,FL.leads)+' of leads':''),f:'#7a6019'},
