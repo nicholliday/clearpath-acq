@@ -1866,10 +1866,13 @@ function renderGoal(){
     var moX=rampMonthOf(who);
     var payRev=(typeof fundedGoal==='number'&&fundedGoal>0)?fundedGoal:lockedTarget; // commission is paid on closings only
     var baseCAD=Math.round(payRev*tierPct(payRev)*fx);
-    var hitCAD=Math.round((payRev*tierPct(payRev)+payRev*0.02)*fx);
+    var l2cPct=l2cBonusPct(who,monthStart().slice(0,7));
+    var l2cCAD=Math.round(payRev*l2cPct*fx);
+    var hitCAD=Math.round((payRev*tierPct(payRev)+payRev*0.02+payRev*l2cPct)*fx);
     h+='<div class="card"><h2>\uD83D\uDCB0 What hitting it pays (CAD)</h2><table>'
-     +'<tr><td>Hit the goal (+2% of rev)</td><td style="text-align:right;color:var(--green)"><b>'+fmt$(hitCAD)+'</b></td></tr>'
+     +'<tr><td>Hit the goal (+2% of rev'+(l2cPct?' + lead bonus':'')+')</td><td style="text-align:right;color:var(--green)"><b>'+fmt$(hitCAD)+'</b></td></tr>'
      +'<tr><td>Base at goal</td><td style="text-align:right"><b>'+fmt$(baseCAD)+'</b></td></tr>'
+     +'<tr><td>Lead-to-contract bonus (+'+Math.round(l2cPct*100)+'% this month)</td><td style="text-align:right;color:'+(l2cPct?'var(--green)':'var(--mut)')+'"><b>'+fmt$(l2cCAD)+'</b></td></tr>'
      +'</table><div class="sm mut" style="margin-top:6px">Full ramp: tap Comp Plan at the top.</div></div>';
   }
 
