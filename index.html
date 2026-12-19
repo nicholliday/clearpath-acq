@@ -1020,7 +1020,6 @@ function renderEarnings(){
   function cad(usd){return fmt$(Math.round(usd*fx))}
   function baseCAD(rev){return rev*tierPct(rev)*fx}
   function hitCAD(rev){return baseCAD(rev)+rev*0.02*fx}
-  function missCAD(rev,m){return m<=3?baseCAD(rev):baseCAD(rev)-rev*0.02*fx}
 
   var h=compPlanCard()+'';
   if(PR.length>1){
@@ -1846,11 +1845,9 @@ function renderGoal(){
     var payRev=(typeof fundedGoal==='number'&&fundedGoal>0)?fundedGoal:lockedTarget; // commission is paid on closings only
     var baseCAD=Math.round(payRev*tierPct(payRev)*fx);
     var hitCAD=Math.round((payRev*tierPct(payRev)+payRev*0.02)*fx);
-    var missCAD=moX<=3?baseCAD:Math.round((payRev*tierPct(payRev)-payRev*0.02)*fx);
     h+='<div class="card"><h2>\uD83D\uDCB0 What hitting it pays (CAD)</h2><table>'
      +'<tr><td>Hit the goal (+2% of rev)</td><td style="text-align:right;color:var(--green)"><b>'+fmt$(hitCAD)+'</b></td></tr>'
      +'<tr><td>Base at goal</td><td style="text-align:right"><b>'+fmt$(baseCAD)+'</b></td></tr>'
-     +'<tr><td>Miss ('+(moX<=3?'protected':'\u22122% of rev')+')</td><td style="text-align:right;color:'+(moX<=3?'var(--mut)':'var(--red)')+'"><b>'+fmt$(missCAD)+'</b></td></tr>'
      +'</table><div class="sm mut" style="margin-top:6px">Full ramp: tap Comp Plan at the top.</div></div>';
   }
 
@@ -2058,12 +2055,12 @@ function calcComm(){
   var fx=Number(document.getElementById('cc_fx').value)||1.38;
   var pct=tierPct(rev), base=rev*pct;
   var target=RAMP[mo-1], hit=rev>=target;
-  var adj=hit?rev*0.02:(mo<=3?0:-rev*0.02);
+  var adj=hit?rev*0.02:0; // no deduction for a missed target
   var usd=Math.max(0,base+adj), cad=usd*fx;
   out.innerHTML='<div class="grid" style="grid-template-columns:1fr 1fr">'
    +'<div class="kpi"><div class="v">'+(pct*100)+'%</div><div class="l">TIER</div></div>'
    +'<div class="kpi"><div class="v">'+fmt$(Math.round(base))+'</div><div class="l">BASE COMM</div></div>'
-   +'<div class="kpi"><div class="v" style="color:'+(hit?'var(--green)':'var(--red)')+'">'+(hit?'+':'')+fmt$(Math.round(adj))+'</div><div class="l">RAMP '+(hit?'HIT ✓':(mo<=3?'PROTECTED':'MISS'))+' (tgt '+fmt$(target)+')</div></div>'
+   +'<div class="kpi"><div class="v" style="color:'+(hit?'var(--green)':'var(--mut)')+'">'+(hit?'+':'')+fmt$(Math.round(adj))+'</div><div class="l">RAMP '+(hit?'HIT ✓':'NOT HIT')+' (tgt '+fmt$(target)+')</div></div>'
    +'</div>'
    +'<div class="kpi" style="margin-bottom:10px"><div class="v" style="color:var(--gold);font-size:26px">'+fmt$(Math.round(usd))+' USD · '+fmt$(Math.round(cad))+' CAD</div><div class="l">THE CHECK</div></div>';
 }
