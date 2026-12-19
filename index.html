@@ -1014,6 +1014,14 @@ function compPlanCard(){
    +'<div style="flex:1;min-width:140px;background:rgba(46,204,113,.08);border:1px solid var(--green);border-radius:12px;padding:12px;text-align:center">'
    +'<div style="font-size:24px;font-weight:800;color:var(--green)">+2%</div><div class="sm mut">of assignment fees<br><b style="color:var(--text)">HIT your monthly target</b></div></div>'
    +'</div>'
+   +'<h2 style="margin-top:18px">\uD83C\uDFAF Lead-to-contract bonus</h2>'
+   +'<div class="sm mut" style="margin:-2px 0 6px">Contracts locked that month \u00f7 leads claimed that month. Paid as a % of that month\u2019s closed revenue. Fallouts still count.</div>'
+   +'<table>'
+   +tierRow('1 in 10 leads \u2192 contract','+1%',false)
+   +tierRow('1 in 8','+2%',false)
+   +tierRow('1 in 6','+3%',true)
+   +tierRow('1 in 4','+4%',true)
+   +'</table>'
    +'</div>';
 }
 function renderEarnings(){
