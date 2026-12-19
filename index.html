@@ -1036,7 +1036,7 @@ function renderEarnings(){
   var yrBtns='<div style="display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px;border:1px solid var(--line);margin:0 0 10px">';
   for(var y=1;y<=5;y++){yrBtns+='<span onclick="setRampYear('+y+')" style="flex:1;text-align:center;padding:6px 4px;border-radius:8px;font-size:12px;cursor:pointer;'+(y===yr?'background:var(--gold);color:#0B1220;font-weight:800':'color:var(--mut)')+'">Year '+y+(y===curYear?' \u2022':'')+'</span>'}
   yrBtns+='</div>';
-  h+='<div class="card"><h2>\uD83D\uDCC8 Ramp Up</h2>'+yrBtns+'<table><tr><th>MONTH</th><th>CONTRACTS</th><th>ASSIGNMENTS</th><th>CAD COMISSION</th><th>HIT +2%</th><th>MISS \u22122%</th></tr>';
+  h+='<div class="card"><h2>\uD83D\uDCC8 Ramp Up</h2>'+yrBtns+'<table><tr><th>MONTH</th><th>CONTRACTS</th><th>ASSIGNMENTS</th><th>CAD COMISSION</th><th>HIT +2%</th></tr>';
   var perClose=closeRateNow()*T('avgfee',STD.avgFee); // expected $ closed per contract locked
   for(var i=0;i<12;i++){
     var n=(yr-1)*12+i+1;                       // the rep's Nth month on the plan
@@ -1045,12 +1045,11 @@ function renderEarnings(){
     var feedTarget=RAMP[Math.min(11,ri+1)];    // 40-day lag: this month's locks fund next month's target
     var lockN=perClose>0?Math.ceil(feedTarget/perClose):0;
     h+='<tr style="'+(cur?'background:rgba(212,175,55,.12);font-weight:800':'')+'">'
-     +'<td>'+n+' <span class="sm mut">'+rampMonthLabel(rep,n)+(n<=3?' \u00b7 no penalty':'')+'</span>'+(cur?' \u25C0':'')+'</td>'
+     +'<td>'+n+' <span class="sm mut">'+rampMonthLabel(rep,n)+'</span>'+(cur?' \u25C0':'')+'</td>'
      +'<td style="text-align:right;color:var(--gold)"><b>'+lockN+'</b></td>'
      +'<td style="text-align:right">'+fmt$(tv)+'</td>'
      +'<td style="text-align:right">'+fmt$(Math.round(baseCAD(tv)))+'</td>'
      +'<td style="text-align:right;color:var(--green)">'+fmt$(Math.round(hitCAD(tv)))+'</td>'
-     +'<td style="text-align:right;color:'+(n<=3?'var(--mut)':'var(--red)')+'">'+fmt$(Math.round(missCAD(tv,n)))+'</td>'
      +'</tr>';
   }
   h+='</table>'
