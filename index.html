@@ -892,6 +892,19 @@ function rampMonthAt(rep,ym){
   var a=new Date(rs+'T00:00:00'), y=Number(ym.slice(0,4)), m=Number(ym.slice(5,7));
   return Math.max(1,(y-a.getFullYear())*12+(m-1-a.getMonth())+1);
 }
+// Lead-to-contract bonus (started Dec 2026): contracts locked that month / leads claimed that month.
+// 1 in 10 = 1%, 1 in 8 = 2%, 1 in 6 = 3%, 1 in 4 = 4% of that month's closed revenue. Fallouts still count.
+var L2C_START='2026-12';
+function l2cBonusPct(rep,ym){
+  if(ym<L2C_START)return 0;
+  var cl=0,ct=0;
+  D.leads.forEach(function(l){if(repOf(l)!==rep)return;
+    if(l.claimed_on&&String(l.claimed_on).slice(0,7)===ym)cl++;
+    if(l.contracted_on&&String(l.contracted_on).slice(0,7)===ym)ct++;});
+  if(!cl)return 0;
+  var r=ct/cl+1e-9;
+  return r>=1/4?.04:r>=1/6?.03:r>=1/8?.02:r>=1/10?.01:0;
+}
 function earnedByMonth(map){
   var fx=T('fx',1.38), cur=monthStart().slice(0,7), tot=0;
   Object.keys(map).forEach(function(k){
@@ -899,6 +912,7 @@ function earnedByMonth(map){
     var n=rampMonthAt(rp,ym), target=RAMP[Math.min(11,n-1)];
     var usd=rev*tierPct(rev);
     if(rev>=target)usd+=rev*0.02; // no deduction for a missed target
+    usd+=rev*l2cBonusPct(rp,ym);
     tot+=usd*fx;
   });
   return tot;
