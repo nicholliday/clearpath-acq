@@ -1212,6 +1212,8 @@ async function loadAll(){
       var _b=await allRows('dispo_deal_buyers','id,stage,touched_at,offer_at,walked_at');D.ddb=_b.data||[];
       var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on');D.dd2=_d.data||[];
       var _l=await allRows('closings_ledger','*');D.ledger=_l.data||[];
+      // Dec 20 (Nic: contracts sent -> signed): real DocuSign seller contracts, synced every 30 min by edge fn contract-sends-sync
+      try{var _cs=await db.from('contract_sends').select('envelope_id,created_at,seller_name,seller_email,address,status').eq('ds_env','prod').eq('template','docusign_sync').limit(5000);D.csend=_cs.data||[]}catch(e){D.csend=D.csend||[]}
       // Dec 19 (Nic): follow-up after a "no" - logged automatically in acq_lead_events (rejected / second_offer / won_back)
       try{var _ev=await allRows('acq_lead_events','id,contact_id,kind,at,seed');D.lev=_ev.data||[]}catch(e){D.lev=D.lev||[]}
       var _ms=await db.from('meta_spend_daily').select('day,spend,clicks,impressions').limit(5000);D.mday=_ms.data||[]; // Meta spend per day (meta-sync, hourly)
@@ -2441,6 +2443,16 @@ function render(){
       var rejN=evC('rejected',true),off2N=evC('second_offer'),wonN=evC('won_back'),evPart=FR.from<'2026-12-19';
       // Dec 19 (Nic: "% of contracts we receive photos on"): dispo contracts signed in range that have a photos date (photos_seen_on, set automatically)
       var phCt=0,phN=0;(D.dd2||[]).forEach(function(x){if(x.contract_date&&inRange(x.contract_date,FR.from,FR.to)){phCt++;if(x.photos_seen_on)phN++}});
+      // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
+      // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count.
+      var csDeals=(function(){var rows=(D.csend||[]).filter(function(x){return x.status!=='voided'&&x.created_at}).sort(function(a,b){return a.created_at<b.created_at?-1:1});
+        var par=rows.map(function(_,i){return i}),fd=function(i){while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},un=function(a,b){a=fd(a);b=fd(b);if(a!==b)par[b]=a};
+        var addrK=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>=2&&/^\d+$/.test(w[0])?w[0]+' '+w[1]:''};
+        var lastN=function(n){var w=String(n||'').toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);return w.length?w[w.length-1]:''};
+        var by={};rows.forEach(function(x,i){[x.seller_email?'e:'+x.seller_email:'',addrK(x.address)?'a:'+addrK(x.address):''].forEach(function(k){if(!k)return;if(by[k]!=null)un(by[k],i);else by[k]=i})});
+        rows.forEach(function(x,i){rows.forEach(function(y,j){if(j<=i)return;var ln=lastN(x.seller_name);if(ln&&ln.length>2&&ln===lastN(y.seller_name)&&Math.abs(new Date(y.created_at)-new Date(x.created_at))<14*864e5)un(i,j)})});
+        var first={};rows.forEach(function(x,i){var r=fd(i);if(!first[r])first[r]=x.created_at});return Object.keys(first).map(function(k){return first[k]})})();
+      var csN=csDeals.filter(function(t){return inR(t)}).length,csHave=(D.csend||[]).length>0;
       var claimed=0;(D.leads||[]).forEach(function(l){if(l.claimed_on&&inR(l.created_at))claimed++}); // of the leads that came in this range, how many got claimed
       var pc=function(a,b){return b?Math.round(a*100/b)+'%':''};
       // DISPO numbers from the dispo app (Devon = dispo role reps)
@@ -2484,7 +2496,8 @@ function render(){
          {v:FL.convos,l:'convos',s:(FL.dials?pc(FL.convos,FL.dials)+' of dials':''),f:'#7a6019'},
          {v:stlFmt(FL.talk),l:'talk time',f:'#7a6019'},
          {v:FL.offers,l:'offers',s:(FL.convos?pc(FL.offers,FL.convos)+' of convos':''),f:'#7a6019'},
-         {v:FL.contracts,l:'contracts',s:(FL.offers?pc(FL.contracts,FL.offers)+' of offers':''),f:'#7a6019'},
+         {v:(csHave?csN:'\u2014'),l:'contracts sent',s:(csHave?(FL.offers?pc(csN,FL.offers)+' of offers':''):'waiting on DocuSign'),f:'#7a6019'},
+         {v:FL.contracts,l:'contracts',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'},
          {v:phN,l:'got photos',s:(phCt?pc(phN,phCt)+' of '+phCt+' contracts':''),f:'#4a3b10'},
          {v:bAdded,l:'buyers added',f:'#4a3b10'},
          {v:dTexts.toLocaleString(),l:'dispo texts',f:'#4a3b10'},
