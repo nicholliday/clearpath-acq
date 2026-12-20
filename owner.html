@@ -168,6 +168,8 @@ var MK={loaded:'',cspend:{}};
 var MKVIEW='camp'; // 'camp' = the normal Marketing page, 'lq' = Lead Quality page inside it (always opens on the normal page)
 var LQ={state:'',rows:[],i:-1,err:''};
 function setMkView(v){MKVIEW=v;render();try{window.scrollTo(0,0)}catch(e){}}
+var FUR={}; // Dec 20: % of leads followed up, cached per date range
+async function loadFUR(k,from,to){try{var r=await db.rpc('acq_followup_rate',{p_from:from,p_to:to||null});if(r.error)throw r.error;FUR[k]={state:'ok',leads:Number(r.data&&r.data.leads)||0,followed:Number(r.data&&r.data.followed)||0}}catch(e){FUR[k]={state:'err'}}render()}
 var FNLQ={state:'',rows:[]};
 async function loadFnLQ(){
   FNLQ.state='loading';
@@ -2498,6 +2500,11 @@ function render(){
        ],7) // gentle narrowing so the bottom row (revenue + Meta ROAS) fits
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
+       // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
+       +(function(){var k=FR.from+'|'+(FR.to||''),f=FUR[k];if(!f){FUR[k]={state:'loading'};loadFUR(k,FR.from,FR.to);f=FUR[k]}
+          var big=f.state==='ok'?(f.leads?Math.round(f.followed*100/f.leads)+'%':'\u2014'):(f.state==='err'?'\u2014':'\u2026');
+          var sub=f.state==='ok'?(f.followed+' of '+f.leads+' Meta leads got a call or text from a rep or Tom after their first day'):(f.state==='err'?'could not load':'loading');
+          return '<div class="tile" style="margin-top:12px;text-align:center"><div class="sm mut">Leads followed up with</div><div style="font-size:24px;font-weight:800">'+big+'</div><div class="sm mut" style="margin-top:2px">'+sub+'</div></div>'})()
        +'</div>';
     }
 
