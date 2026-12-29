@@ -1253,6 +1253,206 @@ function swScript(v){
   document.body.scrollTop=0;
   setTimeout(function(){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0},50);
 }
+function swPA(v){window.PA_VIEW=v;swScript('pa');}
+// Creative contract walkthroughs. Wording follows Purchase Contract: Creative V202504 + Subject To Addendum + Seller Acknowledgments.
+// If the contract changes, change this too. k: 'st' sub-to, 'sf' seller finance, 'hy' hybrid.
+function creativePA(k,u){
+  var banner=u.banner, sub=u.sub, b=u.b, ins=u.ins, loan=(k!=='sf'), note=(k!=='st');
+  function g(t){return '<span style="color:'+u.GOLD+';font-weight:800">['+t+']</span>'}
+  var name={st:'SUB-TO',sf:'SELLER FINANCE',hy:'HYBRID'}[k];
+  var h='<div style="background:'+u.NAVY+';padding:30px 12px 26px;text-align:center">'
+   +'<div style="color:#fff;font-size:min(8.5vw,44px);font-weight:800;letter-spacing:.12em;line-height:1.18">'+name+'<br>WALKTHROUGH</div>'
+   +'<div style="width:180px;height:2px;background:'+u.GOLD+';margin:12px auto"></div>'
+   +'<div style="color:#B9C4D6;font-size:12px;letter-spacing:.03em;line-height:1.6">(SELLER HAS DOCUSIGN OPEN — READ THE SECTION NAME<br>OUT LOUD THEN THE SENTENCE BELOW)<br><span style="color:'+u.GOLD+'">[Gold]</span> = their real numbers &nbsp;—&nbsp; <span style="color:'+u.GOLD+'">Bronze text</span> = do not read aloud</div>'
+   +'</div><div style="padding:6px 18px 26px">';
+
+  h+=banner('BEFORE YOU START');
+  h+=ins({st:'USE THIS WHEN THERE IS A MORTGAGE, WE TAKE IT OVER, AND THE SELLER’S MONEY IS ALL PAID AT CLOSING.',
+          sf:'USE THIS WHEN THE HOUSE IS PAID OFF AND WE PAY THE SELLER OVER TIME.',
+          hy:'USE THIS WHEN THERE IS A MORTGAGE WE TAKE OVER, AND WE ALSO OWE THE SELLER MONEY AFTER CLOSING. SAME CONTRACT AS SUB-TO, PLUS A SELLER NOTE.'}[k]);
+  h+=ins('EVERYONE ON THE TITLE NEEDS TO BE ON THE PHONE.');
+  if(loan){
+    h+=ins('HAVE THEIR MORTGAGE STATEMENT IN FRONT OF YOU: BALANCE, PAYMENT, RATE, AND IF THEY ARE UP TO DATE.');
+    h+=ins('BEHIND ON PAYMENTS, IN FORECLOSURE, OR TALKING ABOUT BANKRUPTCY? STOP. GET NIC BEFORE THEY SIGN.');
+  }
+  h+=ins('DON’T KNOW AN ANSWER? SAY “GOOD QUESTION, LET ME GET THAT TO YOU IN WRITING.” NEVER GUESS.');
+
+  h+=banner('1.1 – 1.4) THE PROPERTY');
+  h+=b('This is just your property address. The title company fills in the legal description and parcel number.');
+
+  h+=banner('1.5) PURCHASE PRICE');
+  h+=b('Here’s the price we agreed to, '+g('price')+'. Right below, it shows how that gets paid.');
+  if(loan) h+=b('Your current loan is about '+g('loan balance')+'. That’s the part we take over.');
+  h+=b('You get '+g('cash')+' in cash at closing.');
+  if(k==='hy') h+=b('And we still owe you '+g('seller note')+' after closing. The contract calls that “seller carryback.”');
+  if(k==='sf') h+=b('The other '+g('seller note')+' we pay you over time. The contract calls that “seller carryback.” It just means you’re the bank.');
+  h+=b('There’s also a '+g('deposit')+' deposit that we put in with the title company. Nothing for you to pay.');
+  h+=ins('ADD THE NUMBERS UP WITH THEM OUT LOUD. THEY HAVE TO MATCH THE PRICE. (THE DEPOSIT MAY ALREADY BE COUNTED IN THE CASH)');
+
+  h+=banner('1.6) CLOSE OF ESCROW');
+  h+=b('We close within '+g('days')+' days of both of us signing.');
+
+  h+=banner('1.7) ESCROW AGENT');
+  h+=b('This is the title company or closing attorney that handles the closing. We’ll send you their info.');
+
+  h+=banner('1.9) PARTIES');
+  h+=b('Here’s your name, and ours. You’ll see it says “and/or assigns.” That means one of our buying partners may be the one who closes. Your price and terms stay the same.');
+  h+=ins('CHECK THE NAME MATCHES THE TITLE. EVERY OWNER HAS TO BE LISTED.');
+
+  h+=banner('1.10) INSPECTION PERIOD');
+  h+=b('We have '+g('days')+' days to look at the property. We can cancel during that time if it doesn’t work.');
+
+  h+=banner('1.11) CLOSING COSTS');
+  h+=b('All closing costs are covered by us.');
+  h+=ins('CHECK THE BOXES SAY “100% BY BUYER” FIRST.');
+
+  h+=banner('1.13) ADDENDUMS');
+  if(loan) h+=b('Two more papers come with this, the Subject To Addendum and the Seller Acknowledgments. We’ll go through both at the end, because they’re the most important part.');
+  else h+=ins('THE “SUBJECT TO ADDENDUM” BOX SHOULD BE EMPTY. THERE IS NO LOAN TO TAKE OVER. SKIP TO 1.14.');
+
+  h+=banner('1.14) ADDITIONAL TERMS');
+  h+=ins('THIS IS THE DEAL. GO SLOW. ASK “DOES THAT MAKE SENSE?” AFTER EACH PART.');
+  if(loan){
+    h+=sub('YOUR LOAN');
+    h+=b('This lists the loan that stays in place. About '+g('loan balance')+' at '+g('rate')+', and '+g('mortgage payment')+' a month.');
+    h+=b('<b>This loan does not get paid off at closing. It stays in your name, and we make the payments.</b>');
+    h+=b('If any payments are behind, this shows the most we agreed to cover to catch it up. If it’s more than that, we can cancel.');
+    h+=sub('HOW THE LOAN GETS PAID');
+    h+=ins('IF THE “SERVICING AGENT” BOX IS TICKED, SAY:');
+    h+=b('Our payments go through a servicing company, so there’s a record of every one.');
+    h+=ins('IF THE “DIRECTLY TO LENDER” BOX IS TICKED, SAY:');
+    h+=b('We pay your lender directly every month.');
+  }
+  if(k==='st'){
+    h+=sub('YOUR MONEY');
+    h+=b('Your money is the '+g('cash')+' at closing. You won’t get a monthly check from us after that.');
+  }
+  if(note){
+    h+=sub(k==='hy'?'WHAT WE STILL OWE YOU':'HOW YOU GET PAID');
+    h+=b('We owe you '+g('seller note')+(k==='hy'?' on top of the loan':'')+'. We pay you '+g('monthly amount')+' a month, starting '+g('start date')+'.');
+    h+=ins('NO MONTHLY PAYMENT ON THIS ONE? SAY: “YOU DON’T GET A MONTHLY PAYMENT ON THIS PART. IT’S PAID IN FULL BY [DATE].”');
+    h+=b('The interest rate is '+g('rate')+'.');
+    h+=ins('IF IT’S 0%, SAY SO: “THERE’S NO INTEREST ON THIS.”');
+    h+=b('The last payment is due by '+g('end date')+'. Anything still owed gets paid to you in full by then.');
+    h+=b('We can pay it off early if we want to, with no penalty.');
+    if(k==='hy') h+=b('So every month we pay two things. Your mortgage, and your '+g('monthly amount')+' to you.');
+    if(k==='sf'){h+=b('After closing, property taxes and insurance are on us. They’re separate from your payment.');
+      h+=ins('ONLY SAY THAT IF THE BOX SAYS TAXES AND INSURANCE “WILL NOT” BE PART OF THE PAYMENT.');}
+  }
+  h+=sub('ANYTHING ELSE WE AGREED TO');
+  h+=b('And under “Other” is anything extra that you and I agreed to.');
+  h+=ins('READ IT WORD FOR WORD.');
+
+  h+=banner('1.15) OCCUPANCY');
+  h+=b('I checked the box that says the house is '+g('empty at closing / rented')+'.');
+
+  h+=banner('1.16) LICENSE');
+  h+=b('This just says we’re not realtors in this transaction.');
+
+  h+=banner('2 – 3) HOW YOU’RE PROTECTED');
+  h+=b('At closing we sign a note, which is our written promise to pay. A lien also goes on the house in your favor.'+(loan?' It sits behind your mortgage.':''));
+  h+=b('<b>If we stop paying, you can foreclose on the house. But the house is your only protection. You can’t come after us for anything beyond it.</b>');
+  h+=b('If we sell the house later, we don’t have to pay your note off right then. The payments keep going.');
+
+  h+=banner('4) TITLE');
+  h+=b(loan?'The title company checks the title. Other than the loan we’re taking over, any liens have to be cleared before closing.'
+           :'The title company checks the title. Any liens on the house have to be cleared before closing.');
+
+  h+=banner('5) ACCESS TO THE PROPERTY');
+  h+=b('This lets us and our partners see the property before closing. We’ll schedule every visit with you.');
+
+  h+=banner('6 – 7) LEAD PAINT AND SEPTIC');
+  h+=b('If the house was built before 1978, just tell us about any lead paint you know of. If it has a septic system and your state needs it inspected, we pay for that.');
+
+  h+=banner('8) AS-IS');
+  h+=b('We’re buying it as is, so you don’t need to fix anything. Just keep it in the same condition until we close.');
+
+  h+=banner('9) TAXES AND CLOSING');
+  h+=b('Property taxes and any rent are split up to the day we close. The title company handles that, and the house transfers to us at closing.');
+
+  h+=banner('10 – 11) IF ONE OF US DOESN’T DO OUR PART');
+  h+=b('If one of us misses something, the other sends a written notice, and there are 10 days to fix it.');
+  h+=b('If we back out for no reason, you keep the deposit, and that’s all you’d get. If you back out after your 3 days, we can go to court to finish the sale.');
+
+  h+=banner('12) NO ORAL CHANGES');
+  h+=b('Only what’s written in here counts. Is there anything I told you that you don’t see in here?');
+  h+=ins('IF YES, STOP. GET IT ADDED TO THE CONTRACT BEFORE THEY SIGN.');
+
+  h+=banner('14.3 + 14.8) WE MAY ASSIGN IT');
+  h+=b('We’re investors. We may pass this contract to one of our buying partners and make a profit on it, and we don’t need to ask you first. The price may also be less than full market value.');
+  h+=ins('SOME STATES, LIKE TENNESSEE, HAVE EXTRA NOTICE RULES. CHECK WITH NIC BEFORE YOU SEND IT.');
+
+  h+=banner('14.6) MEMORANDUM');
+  h+=b('This is when we notify the county that we’re closing on the property.');
+
+  h+=banner('YOUR 3 DAYS TO CANCEL');
+  h+=b('<b>After you sign, you have 3 business days to cancel for any reason, with no penalty.</b> The form for that is at the back.');
+  h+=b('You can also have your own lawyer read it before you sign. Do you want to do that?');
+  h+=ins('IF YES, SET THE DAY AND TIME FOR THE NEXT CALL. DO NOT TALK THEM OUT OF IT.');
+
+  if(loan){
+  h+=banner('SUBJECT TO ADDENDUM');
+  h+=ins('DON’T RUSH THIS PART. THIS IS WHAT SELLERS BACK OUT OVER WHEN THEY FIND OUT LATER.');
+  h+=sub('THE LOAN STAYS IN YOUR NAME');
+  h+=b('This says the same thing I told you earlier. The loan isn’t paid off at closing. It stays in your name, and you’re still responsible for it with the bank.');
+  h+=sub('DUE ON SALE');
+  h+=b('Your loan has a rule that lets the bank ask for the full balance when a house changes hands. If they do, we’d have to pay it off, sell, work it out with the bank, or give the house back to you. If that doesn’t happen, the bank could foreclose.');
+  h+=sub('PAPERS YOU SIGN BEFORE CLOSING');
+  h+=b('You give us permission to talk to your lender and your insurance company, and change the mailing address to ours.');
+  h+=b('You also sign a limited power of attorney. That lets us handle the mortgage and insurance for this house. The papers are left undated, and we fill in the date when the lender needs them.');
+  h+=sub('MAIL, LOGIN AND INSURANCE');
+  h+=b('If the lender sends you anything, send it to us right away. We’ll also need the online login for this mortgage.');
+  h+=ins('NEVER ASK FOR A BANK LOGIN. IF THE MORTGAGE LOGIN ALSO SHOWS THEIR BANK ACCOUNTS, WE DON’T TAKE IT.');
+  h+=b('After closing, if there’s damage to the house, the insurance money goes to us.');
+
+  h+=banner('THE LINES THEY INITIAL');
+  h+=ins('READ EACH ONE. THEY INITIAL AFTER THEY SAY THEY UNDERSTAND IT.');
+  h+=b('<b>Ownership.</b> After closing you don’t own the house, and we can sell it or rent it.');
+  h+=b('<b>Loan not paid off.</b> Your loan is not paid off by this sale.');
+  h+=b('<b>Due on sale.</b> The bank can ask for the full balance.');
+  h+=b('<b>Still your loan.</b> You’re still responsible for it, and we haven’t promised to pay it off at closing.');
+  h+=b('<b>If we don’t pay.</b> You can foreclose on the house.');
+  h+=b('<b>Only the house.</b> You can’t sue us for money beyond the house.');
+  h+=b('<b>We can resell.</b> We can sell or rent it without paying off your note first.');
+  h+=b('<b>Taxes.</b> You can’t deduct the mortgage interest we pay. Ask your tax person.');
+  h+=b('<b>Foreclosure.</b> If we don’t pay, the bank could foreclose. That could hurt your credit, and they could come after you for what’s left.');
+  h+=b('<b>Credit report.</b> The loan can stay on your credit and make it harder to get another loan.');
+  h+=b('<b>VA loans.</b> If this is a VA loan, it could affect you getting another one.');
+  h+=b('<b>Insurance.</b> Insurance money after closing goes to us.');
+  h+=b('<b>You understand it.</b> You’ve gone through all of this and you want to do it.');
+  }
+
+  h+=banner('SELLER ACKNOWLEDGMENTS');
+  if(!loan) h+=ins('ONLY IF THIS PAPER IS ATTACHED. IF NOT, SKIP TO THE NEXT PART.');
+  h+=b('These say that you own the property, you’ve read the contract, and it isn’t listed with an agent.');
+  h+=b('They say you may be selling for less than market value and giving up some equity, and that we’re investors who plan to make a profit.');
+  h+=b('They say we told you to get your own lawyer and financial advisor, and nobody pressured you to sign.');
+  h+=ins('DO THEY SOUND CONFUSED, UNWELL OR PRESSURED? STOP. SET A NEW CALL WITH THEIR FAMILY OR LAWYER ON THE LINE.');
+
+  h+=banner('HAVE THEM SAY IT BACK');
+  h+=b(loan?'Before you sign, tell me back in your own words. How do you get paid, and whose name is the loan in?'
+           :'Before you sign, tell me back in your own words. How do you get paid, and what can you do if we stop paying?');
+  h+=ins(loan?'IF THEY DON’T SAY THE LOAN STAYS IN THEIR NAME, GO BACK AND SAY IT AGAIN BEFORE THEY SIGN.'
+             :'IF THEY MISS A PART, SAY THAT PART AGAIN BEFORE THEY SIGN.');
+
+  h+=banner('CLOSE — AFTER THE WALKTHROUGH');
+  h+=b('“Okay, go ahead and click the first coloured box to initial. It’ll take you to the next one. Keep going until the end and I’ll stay on with you.”');
+  h+=ins('YOU MAY NEED TO TELL THEM TO CLICK FINISH AFTER ALL THE BOXES ARE DONE');
+  h+=ins('ONCE THEY SIGN:');
+  h+=b('“Perfect, got it back on my end. What time is good for my transaction coordinator to give you a call? He’ll introduce himself and book a time for us to come out there.”');
+
+  h+=banner('NEVER SAY');
+  if(loan){
+    h+=ins('“YOUR LOAN GETS PAID OFF AT CLOSING.”');
+    h+=ins('“THE BANK NEVER CALLS THESE LOANS.”');
+    h+=ins('“THIS WON’T AFFECT YOUR CREDIT.”');
+  }
+  h+=ins('“IF WE MISS A PAYMENT, THE HOUSE COMES STRAIGHT BACK TO YOU.” THE CONTRACT SAYS THEY HAVE TO FORECLOSE.');
+  h+=ins('“IT’S JUST STANDARD PAPERWORK, DON’T WORRY ABOUT IT.”');
+
+  h+='<div style="border-top:2px solid '+u.GOLD+';margin-top:22px;padding-top:10px;display:flex;justify-content:space-between;color:'+u.NAVY+';font-size:11px;font-weight:800"><span>CLEAR PATH PROPERTY SOLUTIONS</span><span>'+name+' WALKTHROUGH</span></div></div>';
+  return h;
+}
 function renderScript(){
   var el=document.getElementById('v_script');if(!el)return;
   var NAVY='#22375A', GOLD='#C9A24B', BRONZE='#A67420', INK='#1E2A3D';
@@ -1499,6 +1699,14 @@ function renderScript(){
   } else {
 
   // ===== PA WALKTHROUGH =====
+  // One contract each: cash/novation PSA, sub-to, seller finance, hybrid (hybrid = the sub-to contract + a seller note)
+  if(!window.PA_VIEW)window.PA_VIEW='cash';
+  var pk=window.PA_VIEW;
+  function pabtn(label,v){var on=pk===v;return '<button onclick="swPA(\''+v+'\')" style="flex:1 1 40%;padding:12px 6px;border-radius:8px;font-weight:800;font-size:13px;letter-spacing:.04em;cursor:pointer;border:2px solid '+GOLD+';background:'+(on?GOLD:'#fff')+';color:'+NAVY+'">'+label+'</button>'}
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;padding:12px">'+pabtn('CASH / NOVATION','cash')+pabtn('SUB-TO','st')+pabtn('SELLER FINANCE','sf')+pabtn('HYBRID','hy')+'</div>';
+  if(pk!=='cash'){
+  h+=creativePA(pk,{NAVY:NAVY,GOLD:GOLD,BRONZE:BRONZE,banner:banner,sub:sub,b:b,ins:ins});
+  } else {
   h+='<div style="background:'+NAVY+';padding:30px 12px 26px;text-align:center">'
    +'<div style="color:#fff;font-size:min(8.5vw,44px);font-weight:800;letter-spacing:.12em;line-height:1.18">PURCHASE AGREEMENT<br>WALKTHROUGH</div>'
    +'<div style="width:180px;height:2px;background:'+GOLD+';margin:12px auto"></div>'
@@ -1583,6 +1791,7 @@ function renderScript(){
   h+='<div style="border-top:2px solid '+GOLD+';margin-top:22px;padding-top:10px;display:flex;justify-content:space-between;color:'+NAVY+';font-size:11px;font-weight:800"><span>CLEAR PATH PROPERTY SOLUTIONS</span><span>PA WALKTHROUGH</span></div>';
 
   h+='</div>';
+  }
   }
 
   h+='</div>';
