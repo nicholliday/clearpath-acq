@@ -2460,16 +2460,16 @@ function render(){
       var _ruX=function(x){return !!x.is_rural||x.sign_metro==='rural'};
       // Dec 30 (Nic: "rural and novation were their own section"): four types. novation = signed a novation (sell_track listing on a non-rural deal = novation entered as cash); rural = any other rural deal, whether it was sent to buyers or listed; cash = the rest
       var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':x.sell_track==='rural'?'r':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
-      var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,ph:0,po:0,out:0,ofr:0,ov:0,uc:0,od:0,wk:0,cx:0}});(function(){var seen={},all=[],lg={},wkd={};(D.dlog||[]).forEach(function(o){if(o.kind==='walkthrough')wkd[o.deal_id]=1;if(o.kind!=='offer')return;var g=lg[o.deal_id]||(lg[o.deal_id]={n:0,ov:0});g.n++;if(o.over_contract)g.ov++});
+      var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,ph:0,po:0,out:0,ofr:0,ov:0,uc:0,od:0,wk:0,cx:0,as:0,cl:0}});(function(){var seen={},all=[],lg={},wkd={},led={};(D.ledger||[]).forEach(function(l){if(l.ghl_opp_id&&l.closed_on)led[l.ghl_opp_id]=1});(D.dlog||[]).forEach(function(o){if(o.kind==='walkthrough')wkd[o.deal_id]=1;if(o.kind!=='offer')return;var g=lg[o.deal_id]||(lg[o.deal_id]={n:0,ov:0});g.n++;if(o.over_contract)g.ov++});
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         // the CRM's signed date wins: the dispo app often stamps the next day, which put a Nov 30 contract in December
         var crmOn={};(D.leads||[]).forEach(function(l){if(l.ghl_opp_id&&l.contracted_on)crmOn[l.ghl_opp_id]=String(l.contracted_on).slice(0,10)});
         (D.dd2||[]).filter(function(x){return x.contract_date}).map(function(x){var c=crmOn[x.ghl_opportunity_id];return c&&Math.abs(new Date(c)-new Date(String(x.contract_date).slice(0,10)))<=3*864e5?Object.assign({},x,{contract_date:c}):x}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
           if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,dlF,FR.to)};all.push(f)}
-          var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.stage!=='dead')f.al=1;if(wkd[x.id])f.wk=1;if(lg[x.id]){f.ofr=(f.ofr||0)+lg[x.id].n;f.ov=(f.ov||0)+lg[x.id].ov}
+          var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.stage!=='dead')f.al=1;if(x.closed_at||led[x.ghl_opportunity_id])f.cl=f.as=1;if(x.assignment_signed_on||x.emd_in_at)f.as=1;if(wkd[x.id])f.wk=1;if(lg[x.id]){f.ofr=(f.ofr||0)+lg[x.id].n;f.ov=(f.ov||0)+lg[x.id].ov}
           if(x.under_contract_on||x.assignment_signed_on||x.emd_in_at||x.closed_at)f.uc=1});
-        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;[tk[f.k],tk.t].forEach(function(t){t.n++;if(!f.al)t.cx++;if(f.ph)t.ph++;if(!(f.k==='n'?f.li:f.k==='b'?f.sent:(f.sent||f.li)))return;t.out++;if(f.ph)t.po++;if(f.wk)t.wk++;if(!f.ofr)return;t.od++;t.ofr+=f.ofr;t.ov+=f.ov;if(f.uc)t.uc++})})})();
+        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;[tk[f.k],tk.t].forEach(function(t){t.n++;if(!f.al)t.cx++;if(f.ph)t.ph++;if(!(f.k==='n'?f.li:f.k==='b'?f.sent:(f.sent||f.li)))return;t.out++;if(f.ph)t.po++;if(f.wk)t.wk++;if(f.as)t.as++;if(f.cl)t.cl++;if(!f.ofr)return;t.od++;t.ofr+=f.ofr;t.ov+=f.ov;if(f.uc)t.uc++})})})();
       var dlOk=!FR.to||FR.to>'2026-10-01'; // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026; a longer range (All) counts from there and says so
       var dlS=dlCut?' since Oct 1':'';
       var lgOk=dlOk&&!!D.dlog, perD=function(a,b){return b?(a/b).toFixed(1):''}; // total offers, so offers per deal, not a %
@@ -2557,8 +2557,9 @@ function render(){
          {v:(lgOk?tk.t.ov:'\u2014'),l:'over contract price',s:(lgOk&&tk.t.ofr?pc(tk.t.ov,tk.t.ofr)+' of offers':''),f:'#4a3b10'},
          // Dec 30 (Nic): count = cancelled in the range, any contract; % = of the contracts signed in the range, how many are now cancelled
          {v:dCx,l:'cancelled',s:(dlOk&&tk.t.n?pc(tk.t.cx,tk.t.n)+' of signed'+dlS:''),f:'#4a3b10'},
-         {v:dAsn,l:'assigned',f:'#4a3b10'},
-         {v:dCl.length,l:'closed',f:'#4a3b10'},
+         // same basis as cancelled: contracts signed in the range. assigned = share of the shared ones, closed = share of the assigned ones
+         {v:dAsn,l:'assigned',s:(dlOk&&tk.t.out?pc(tk.t.as,tk.t.out)+' of shared'+dlS:''),f:'#4a3b10'},
+         {v:dCl.length,l:'closed',s:(dlOk&&tk.t.as?pc(tk.t.cl,tk.t.as)+' of assigned'+dlS:''),f:'#4a3b10'},
          {v:fmt$(Math.round(dRv)),l:'revenue',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
        ],4,14)+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
