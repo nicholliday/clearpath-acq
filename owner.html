@@ -2456,7 +2456,7 @@ function render(){
       var isCrTrk=function(x){return x.sell_track?x.sell_track==='creative':(x.deal_type==='subto'||x.deal_type==='seller_finance')};
       var _ruX=function(x){return !!x.is_rural||x.sign_metro==='rural'};
       // Dec 30 (Nic: "rural and novation were their own section"): four types. novation = signed a novation (sell_track listing on a non-rural deal = novation entered as cash); rural = any other rural deal, whether it was sent to buyers or listed; cash = the rest
-      var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
+      var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':x.sell_track==='rural'?'r':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
       var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,out:0,ofr:0,uc:0}});(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
