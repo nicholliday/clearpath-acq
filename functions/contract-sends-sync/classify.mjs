@@ -2,7 +2,7 @@
 // Shared by the edge function (index.ts) and the connector sync, so both always count the same way.
 const PREFIX = /^\s*(complete with docusign:|please sign:|here is your signed document:|please docusign:)\s*/i;
 // after-contract / dispo / office paperwork (whole words: "Please sign" must never match "lease")
-const SKIP = /\bassign(ment|ing|or|ee)?s?\b|\bamend|\bextension\b|\bleases?\b|\baddend|\bmemorand|\btermination\b|\brelease\b|\bhitch\b|\bcancel|disclosure|\bw-?9\b|\binvoice\b|\b1099\b|\bnda\b|\bindependent contractor\b|\boffer letter\b|\bhud-?1\b|\bsewer\b|\bmud notice\b|\bintercompany\b|\bservices agreement\b|\blead.based\b|\bsurvey\b/i;
+const SKIP = /\bassign(ment|ing|or|ee)?s?\b|\bamend|\bextension\b|\bleases?\b|\baddend|\bmemorand|\btermination\b|\brelease\b|\bhitch\b|\bcancel|disclosure|\bw-?9\b|\binvoice\b|\b1099\b|\bnda\b|\bindependent contractor\b|\boffer letter\b|\bhud-?1\b|\bsewer\b|\bmud notice\b|\bintercompany\b|\bservices agreement\b|\blead.based\b|\bsurvey\b|\bsettlement\b|\bclosing (statement|disclosure|docs?|documents?)\b|\baffidavit\b|\bescrow\b|\btitle (company|commitment|docs?|documents?|order)\b|\bwire\b|\bdeed\b|\bpayoff\b/i;
 // Envelopes titled with the wrong property (Hope Jones owns 7747 Los Gatos; hers went out titled as the Debth deal the same hour).
 const ADDRESS_FIX = { "0f94c7f7-9868-8782-83d1-192e8f28107a": "7747 Los Gatos Drive Dallas Texas 75232" };
 const OURS = /@nhinvesting\.net$/i;
