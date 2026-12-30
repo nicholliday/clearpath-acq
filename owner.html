@@ -2445,15 +2445,17 @@ function render(){
       // Dec 30 (Nic: "0 room for data error"): the same house entered twice within 120 days counts once, on its first contract date
       // Dec 30 (Nic: "some deals get listed and not directly sent to buyers AT ALL"): after signing there are two tracks.
       // listing = novation or rural (sell_track overrides a wrong deal type); buyers = everything else. Each step is a share of the one before it.
+      // Dec 30 (Nic: "theres creative deals too"): creative = subject-to or seller finance, a third lane sold to buyers like cash
+      var isCrTrk=function(x){return x.sell_track?x.sell_track==='creative':(x.deal_type==='subto'||x.deal_type==='seller_finance')};
       var isListTrk=function(x){return x.sell_track?x.sell_track==='listing':(x.deal_type==='novation'||!!x.listed_on&&(!!x.is_rural||x.sign_metro==='rural')||!x.out_to_buyers_on&&(!!x.is_rural||x.sign_metro==='rural'))}; // a rural cash deal that went to buyers and was never listed counts with cash local
-      var phCt=0,phN=0,tk={b:{n:0,out:0,ofr:0,uc:0},l:{n:0,out:0,ofr:0,uc:0}};(function(){var seen={},all=[];
+      var phCt=0,phN=0,tk={b:{n:0,out:0,ofr:0,uc:0},l:{n:0,out:0,ofr:0,uc:0},c:{n:0,out:0,ofr:0,uc:0}};(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
           if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,FR.from,FR.to)};all.push(f)}
-          if(isListTrk(x))f.lt=1;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;
+          if(isCrTrk(x))f.cr=1;else if(isListTrk(x))f.lt=1;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;
           if(x.under_contract_on||x.assignment_signed_on||x.emd_in_at||x.closed_at)f.uc=1});
-        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;var t=f.lt?tk.l:tk.b;t.n++;if(!(f.lt?f.li:f.sent))return;t.out++;if(!f.ofr)return;t.ofr++;if(f.uc)t.uc++})})();
+        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;var t=f.cr?tk.c:f.lt?tk.l:tk.b;t.n++;if(!(f.cr?(f.sent||f.li):f.lt?f.li:f.sent))return;t.out++;if(!f.ofr)return;t.ofr++;if(f.uc)t.uc++})})();
       var dlOk=!!(FR.from&&FR.from>='2026-10-01'); // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026
       // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
       // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count; ones DocuSign expired on its own (120 days, never signed) still do.
@@ -2525,12 +2527,12 @@ function render(){
          {v:fmt$(Math.round(dRv)),l:'',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
        ],7) // gentle narrowing so the bottom row (revenue + Meta ROAS) fits
        +(function(){var one=function(t,a,b,c){var pr=function(n,d,w){return dlOk?(d?pc(n,d)+' of '+w:''):''},v=function(n){return dlOk?n:'\u2014'};
-          return '<div style="flex:1 1 240px;max-width:420px">'+hdr(a)+fnlSvg([
+          return '<div style="flex:1 1 240px;max-width:320px">'+hdr(a)+fnlSvg([
             {v:v(t.n),l:'signed',f:'#7a6019'},
             {v:v(t.out),l:b,s:pr(t.out,t.n,'signed'),f:'#4a3b10'},
             {v:v(t.ofr),l:'got an offer',s:pr(t.ofr,t.out,b),f:'#4a3b10'},
             {v:v(t.uc),l:c,s:pr(t.uc,t.ofr,'offers'),f:'#4a3b10'}],14)+'</div>'};
-          return '<div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:10px">'+one(tk.b,'CASH LOCAL','sent to buyers','assigned')+one(tk.l,'NOVATION / RURAL','listed','under contract')+'</div>'+(dlOk?'':'<div class="sm mut" style="text-align:center">These two are checked for contracts signed since Oct 1</div>')})()
+          return '<div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:10px">'+one(tk.b,'CASH LOCAL','sent to buyers','assigned')+one(tk.l,'NOVATION / RURAL','listed','under contract')+one(tk.c,'CREATIVE','sent to buyers','assigned')+'</div>'+(dlOk?'':'<div class="sm mut" style="text-align:center">These are checked for contracts signed since Oct 1</div>')})()
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
