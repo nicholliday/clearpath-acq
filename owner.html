@@ -2459,7 +2459,9 @@ function render(){
       var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':x.sell_track==='rural'?'r':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
       var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,out:0,ofr:0,uc:0}});(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
-        (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
+        // the CRM's signed date wins: the dispo app often stamps the next day, which put a Nov 30 contract in December
+        var crmOn={};(D.leads||[]).forEach(function(l){if(l.ghl_opp_id&&l.contracted_on)crmOn[l.ghl_opp_id]=String(l.contracted_on).slice(0,10)});
+        (D.dd2||[]).filter(function(x){return x.contract_date}).map(function(x){var c=crmOn[x.ghl_opportunity_id];return c&&Math.abs(new Date(c)-new Date(String(x.contract_date).slice(0,10)))<=3*864e5?Object.assign({},x,{contract_date:c}):x}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
           if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,dlF,FR.to)};all.push(f)}
           var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;
