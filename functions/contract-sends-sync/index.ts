@@ -4,21 +4,15 @@
 // public.contract_sends (ds_env = 'prod', template = 'docusign_sync'). The Owner app funnel counts them as
 // "contracts sent" (one per seller, voided left out). No tagging - it runs on its own every 30 min.
 //
-// Seller contract = subject looks like a PSA / purchase contract / purchase agreement / novation / sub-to contract,
-//   and NOT an assignment, amendment, extension, lease, addendum, memorandum, termination, release or hitch statement
-//   (those are dispo / after-contract paperwork).
-// Seller = first signer whose email is not Nic's.
+// What counts as a seller contract lives in classify.mjs.
 // POST {} = last 14 days (cron) · {"days":150} = backfill · {"dry":true} = report only
 // ============================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { toRow } from "./classify.mjs";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const DS = { oauth: "account.docusign.com", base: Deno.env.get("DOCUSIGN_BASE") || "https://na3.docusign.net", account: Deno.env.get("DOCUSIGN_ACCOUNT_ID") || "e470aba8-c9b4-4d69-a2dd-a39b70ff071d", user: Deno.env.get("DOCUSIGN_USER_ID") || "91a696c6-7af3-4014-bcd4-8e1e7363629b" };
 const IK = Deno.env.get("DOCUSIGN_INTEGRATION_KEY") || "9c4186e0-5ebe-4e87-b010-fcd4a97a6d9f";
-const NIC_EMAIL = "nicholliday@nhinvesting.net";
-
-const SKIP = /assign|amend|extension|lease|addend|memorand|terminat|release|hitch|cancel|disclosure|w-?9|invoice|1099|nda|independent contractor|offer letter/i;
-const SELLER = /\bpsa\b|purchase (contract|agreement)|purchase and sale|novation|sub-?to|real estate contract|sales contract/i;
 
 const b64url = (b: Uint8Array | string) => {
   const s = typeof b === "string" ? btoa(unescape(encodeURIComponent(b))) : btoa(String.fromCharCode(...b));
@@ -50,14 +44,6 @@ async function dsToken(): Promise<string> {
   return j.access_token;
 }
 
-function addressFrom(subject: string): string {
-  return subject
-    .replace(/^(complete with docusign:|please sign:|here is your signed document:)\s*/i, "")
-    .replace(/\.pdf$/i, "")
-    .replace(/\b(psa( tx| tn)?|purchase (contract|agreement)( for your review)?|updated|novation agreement|& novation|sub-?to course contract)\b/gi, " ")
-    .replace(/\(.*?\)/g, " ").replace(/^\d{4}-\d{2}-\d{2}\s*-?\s*/, "").replace(/\s*-\s*/g, " ").replace(/\s+/g, " ").trim();
-}
-
 Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({})) as any;
@@ -73,20 +59,8 @@ Deno.serve(async (req) => {
       const envs = j.envelopes || [];
       for (const e of envs) {
         seen++;
-        const subj = String(e.emailSubject || "");
-        if (SKIP.test(subj) || !SELLER.test(subj)) { skipped++; continue; }
-        const signers = (e.recipients?.signers || []) as any[];
-        const seller = signers.find((s) => String(s.email || "").toLowerCase() !== NIC_EMAIL) || null;
-        rows.push({
-          envelope_id: e.envelopeId,
-          created_at: e.initialSentDateTime || e.sentDateTime || e.createdDateTime,
-          template: "docusign_sync", ds_env: "prod",
-          sent_by: e.sender?.userName || null,
-          seller_name: seller?.name || null,
-          seller_email: seller?.email ? String(seller.email).toLowerCase() : null,
-          address: addressFrom(subj) || subj,
-          status: e.status || null,
-        });
+        const row = toRow(e);
+        if (row) rows.push(row); else skipped++;
       }
       if (envs.length < 100) break;
     }
