@@ -2528,35 +2528,29 @@ function render(){
          {v:(csHave?csN:'\u2014'),l:'contracts sent',s:(csHave?(FL.offers?pc(csN,FL.offers)+' of offers':''):((D.csend||[]).length?'tracked since Jul 1':'waiting on DocuSign')),f:'#7a6019'},
          {v:FL.contracts,l:'signed',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'},
          {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+(dlCut?dlS:' signed'):''),f:'#4a3b10'},
-         // Dec 30 (Nic: "the sum of those 4 sections with the option to click like a drop down"): totals here, types in the dropdown below
-         {v:(dlOk?tk.t.out:'\u2014'),l:'sent or listed',s:(dlOk&&tk.t.n?pc(tk.t.out,tk.t.n)+(dlCut?dlS:' of '+tk.t.n+' signed'):''),f:'#4a3b10'},
-         {v:(dlOk?tk.t.ofr:'\u2014'),l:'got an offer',s:(dlOk&&tk.t.out?pc(tk.t.ofr,tk.t.out)+' of sent or listed':''),f:'#4a3b10'},
-         {v:(dlOk?tk.t.uc:'\u2014'),l:'buyer signed',s:(dlOk&&tk.t.ofr?pc(tk.t.uc,tk.t.ofr)+' of offers':''),f:'#4a3b10'}
-       ],6)
+         // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), offers received, walkthroughs, cancelled, assigned, closed, revenue. Types are in the dropdown below
+         {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.n?pc(tk.t.out,tk.t.n)+(dlCut?dlS:' of signed'):''),f:'#4a3b10'},
+         {v:(dlOk?tk.t.ofr:'\u2014'),l:'offers received',s:(dlOk&&tk.t.out?pc(tk.t.ofr,tk.t.out)+' of shared':''),f:'#4a3b10'},
+         {v:(walkNone?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
+         {v:dCx,l:'cancelled',f:'#4a3b10'},
+         {v:dAsn,l:'assigned',f:'#4a3b10'},
+         {v:dCl.length,l:'closed',f:'#4a3b10'},
+         {v:fmt$(Math.round(dRv)),l:'revenue',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
+       ],5)
        +(function(){
           var lane=function(t,name,outL,ucL){
-            var st=[{l:'signed',n:t.n},{l:outL,n:t.out,d:t.n,w:'of signed'},{l:'got an offer',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
+            var st=[{l:'signed',n:t.n},{l:outL,n:t.out,d:t.n,w:'of signed'},{l:'offers received',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
               return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
                 +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.n,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
           var op=!!window.FNOPEN,lbl=function(o){return (o?'\u25b4 Hide':'\u25be See')+' cash, novation, rural and creative'};
           return '<button type="button" class="fnTg" aria-expanded="'+op+'" onclick="var o=window.FNOPEN=!window.FNOPEN;this.setAttribute(\'aria-expanded\',o);this.textContent=(o?\'\u25b4 Hide\':\'\u25be See\')+\' cash, novation, rural and creative\';this.nextElementSibling.style.display=o?\'\':\'none\'">'+lbl(op)+'</button>'
             +'<div style="'+(op?'':'display:none')+'"><div class="fnLanes">'+lane(tk.b,'CASH','sent to buyers','assigned')+lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div></div>'})()
-       +'<div style="margin-top:10px">'+fnlSvg([
-         {v:dTexts.toLocaleString(),l:'dispo texts',f:'#4a3b10'},
-         {v:dk.dials.toLocaleString(),l:'dials',f:'#4a3b10'},
-         {v:dk.convos,l:'convos',s:(dk.dials?pc(dk.convos,dk.dials)+' of dials':''),f:'#4a3b10'},
-         {v:(walkNone?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
-         {v:dCx,l:'cancelled',f:'#4a3b10'},
-         {v:dAsn,l:'assigned',f:'#4a3b10'},
-         {v:dCl.length,l:'closed',f:'#4a3b10'},
-         {v:fmt$(Math.round(dRv)),l:'',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
-       ],6,17)+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 30 (Nic): metrics that matter but aren't a step a lead goes through live here, not in the funnel
        +hdr('OTHER METRICS')
-       +'<div class="tile" style="text-align:center"><div class="sm mut">Buyers added</div><div style="font-size:24px;font-weight:800">'+bAdded.toLocaleString()+'</div></div>'
+       +'<div class="tiles">'+[['Buyers added',bAdded.toLocaleString()],['Dispo texts',dTexts.toLocaleString()],['Dispo dials',dk.dials.toLocaleString()],['Dispo convos',dk.convos.toLocaleString(),dk.dials?pc(dk.convos,dk.dials)+' of dials':'']].map(function(x){return '<div class="tile" style="text-align:center"><div class="sm mut">'+x[0]+'</div><div style="font-size:24px;font-weight:800">'+x[1]+'</div>'+(x[2]?'<div class="sm mut">'+x[2]+'</div>':'')+'</div>'}).join('')+'</div>'
        // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
        +(function(){var k=FR.from+'|'+(FR.to||''),f=FUR[k];if(!f){FUR[k]={state:'loading'};loadFUR(k,FR.from,FR.to);f=FUR[k]}
           var big=f.state==='ok'?(f.leads?Math.round(f.followed*100/f.leads)+'%':'\u2014'):(f.state==='err'?'\u2014':'\u2026');
