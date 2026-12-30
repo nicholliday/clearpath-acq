@@ -60,7 +60,7 @@ th{color:var(--mut);font-weight:600;font-size:10px;letter-spacing:.05em}
 .fnSt+.fnSt{margin-top:5px!important}.fnSt.top{background:#7a6019}
 .fnN{font-size:22px;font-weight:800;line-height:1.1}.fnL{font-size:12px;line-height:1.25}.fnP{font-size:12px;opacity:.9;margin-top:2px}.fnP b{font-size:14px}
 .fnSt.bad{border-color:var(--red);background:#5a1a1a}.fnC{font-size:10px;font-weight:800;letter-spacing:.06em;color:#FCA5A5;margin-top:2px}
-.fnAct{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:14px auto 0;max-width:760px}
+.fnAct{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px;margin:14px auto 0;max-width:760px}
 .fnAct div{text-align:center}.fnAct b{display:block;font-size:15px}.fnAct span{font-size:11px;color:var(--mut)}
 @media(max-width:520px){.fnLanes{gap:5px}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}.fnC{font-size:9px;letter-spacing:0}}
 .tile{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -2536,10 +2536,10 @@ function render(){
           return '<div class="fnLanes">'+lane(tk.b,'CASH LOCAL','sent to buyers','assigned')+lane(tk.l,'NOVATION / RURAL','listed','under contract')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div>'
             +(dlOk?'':'<div class="sm mut" style="text-align:center;margin-top:6px">The lanes are checked for contracts signed since Oct 1, so pick a range that starts then or later</div>')})()
        +'<div class="fnTop" style="margin-top:12px">'+fnlSvg([
-         {v:dCl.length,l:'closed',f:'#4a3b10'},
+         {v:dCl.length,l:'closed',s:'all lanes, signed any time',f:'#4a3b10'},
          {v:fmt$(Math.round(dRv)),l:'revenue',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
        ],14)+'</div>'
-       +'<div class="fnAct">'+[['acq texts',aTexts.toLocaleString()],['acq talk time',stlFmt(FL.talk)],['buyers added',bAdded],['dispo texts',dTexts.toLocaleString()],['dispo dials',dk.dials.toLocaleString()],['dispo convos',dk.convos],['walkthroughs'+(walkNote?' ('+walkNote+')':''),walkNone?'\u2014':dWalk],['cancelled',dCx],['assigned in range',dAsn]].map(function(x){return '<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('')+'</div>'
+       +'<div class="fnAct">'+[['acq texts',aTexts.toLocaleString()],['acq talk time',stlFmt(FL.talk)],['buyers added',bAdded],['dispo texts',dTexts.toLocaleString()],['dispo dials',dk.dials.toLocaleString()],['dispo convos',dk.convos],['walkthroughs'+(walkNote?' ('+walkNote+')':''),walkNone?'\u2014':dWalk],['cancelled',dCx],['assigned (signed any time)',dAsn]].map(function(x){return '<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('')+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
