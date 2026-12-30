@@ -2533,7 +2533,6 @@ function render(){
           return '<div class="fnLanes">'+lane(tk.b,'CASH LOCAL','sent to buyers','assigned')+lane(tk.l,'NOVATION / RURAL','listed','under contract')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div>'
             +(dlOk?'':'<div class="sm mut" style="text-align:center;margin-top:6px">The lanes are checked for contracts signed since Oct 1, so pick a range that starts then or later</div>')})()
        +'<div style="margin-top:14px">'+fnlSvg([
-         {v:bAdded,l:'buyers added',f:'#4a3b10'},
          {v:dTexts.toLocaleString(),l:'dispo texts',f:'#4a3b10'},
          {v:dk.dials.toLocaleString(),l:'dials',f:'#4a3b10'},
          {v:dk.convos,l:'convos',s:(dk.dials?pc(dk.convos,dk.dials)+' of dials':''),f:'#4a3b10'},
@@ -2545,6 +2544,9 @@ function render(){
        ],7,14)+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
+       // Dec 30 (Nic): metrics that matter but aren't a step a lead goes through live here, not in the funnel
+       +hdr('OTHER METRICS')
+       +'<div class="tile" style="text-align:center"><div class="sm mut">Buyers added</div><div style="font-size:24px;font-weight:800">'+bAdded.toLocaleString()+'</div></div>'
        // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
        +(function(){var k=FR.from+'|'+(FR.to||''),f=FUR[k];if(!f){FUR[k]={state:'loading'};loadFUR(k,FR.from,FR.to);f=FUR[k]}
           var big=f.state==='ok'?(f.leads?Math.round(f.followed*100/f.leads)+'%':'\u2014'):(f.state==='err'?'\u2014':'\u2026');
