@@ -171,6 +171,46 @@ function setMkView(v){MKVIEW=v;render();try{window.scrollTo(0,0)}catch(e){}}
 var FUR={}; // Dec 20: % of leads followed up, cached per date range
 async function loadFUR(k,from,to){try{var r=await db.rpc('acq_followup_rate',{p_from:from,p_to:to||null});if(r.error)throw r.error;FUR[k]={state:'ok',leads:Number(r.data&&r.data.leads)||0,followed:Number(r.data&&r.data.followed)||0}}catch(e){FUR[k]={state:'err'}}render()}
 var FNLQ={state:'',rows:[]};
+// Dec 30 (Nic: "like hormozi would i can identify the constraint"): one step at a time, each step a subset of the one before. rpc owner_constraint_funnel
+var CF={state:'',d:null};
+async function loadCF(){CF.state='loading';try{var r=await db.rpc('owner_constraint_funnel');if(r.error)throw r.error;CF.d=r.data;CF.state='ok'}catch(e){CF.state='err'}render()}
+// goals are the ones already in this app: STD (acq) and the monthly plan (20 contracts > 12 assigned > 7 closed)
+function cfSteps(d){
+  return [
+    {k:'offer',from:'leads',l:'Got an offer',a:d.offered,b:d.leads,g:STD.offersPerContract/STD.leadsPerContract,c:'getting offers out to leads'},
+    {k:'sign',from:'offers',l:'Signed',a:d.signed,b:d.offered,g:1/STD.offersPerContract,c:'turning offers into signed contracts'},
+    {k:'buyer',from:'contracts',l:'Buyer locked in',a:d.buyer,b:d.contracts,g:DISPOGOAL.assigned/NICPLAN.contractsMo,c:'getting signed contracts to a buyer'},
+    {k:'close',from:'deals with a buyer',l:'Closed',a:d.closed,b:d.buyer,g:DISPOGOAL.closed/DISPOGOAL.assigned,c:'closing deals that already have a buyer'}
+  ].map(function(s){s.r=s.b?s.a/s.b:null;s.x=(s.b>=10&&s.r!=null)?s.r/s.g:null;return s}); // under 10 in a step = too few to judge
+}
+function cfCard(){
+  var hd='<div class="card" style="border:1px solid var(--gold)"><h2>\ud83d\udea7 The constraint</h2>';
+  if(!CF.state)loadCF();
+  if(CF.state==='err')return hd+'<div class="sm mut">Could not load.</div></div>';
+  if(CF.state!=='ok'||!CF.d)return hd+'<div class="sm mut">Loading\u2026</div></div>';
+  var d=CF.d,S=cfSteps(d),w=null,P=function(x){return x==null?'\u2014':Math.round(x*100)+'%'};
+  S.forEach(function(s){if(s.x!=null&&(!w||s.x<w.x))w=s});
+  var md=function(x){return new Date(x+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})};
+  var hit=w&&w.x<0.9,h=hd;
+  if(hit){
+    var more=d.closed?Math.round(d.closed/w.x):0;
+    h+='<div style="font-size:20px;font-weight:800;line-height:1.25;color:var(--red,#ef4444)">'+w.c.charAt(0).toUpperCase()+w.c.slice(1)+'</div>'
+     +'<div style="margin:6px 0 10px">You\u2019re at <b>'+P(w.r)+'</b>. Your goal is <b>'+P(w.g)+'</b>.'+(more>d.closed?' At goal, '+d.closed+' closings would have been about '+more+'.':'')+'</div>';
+  }else h+='<div style="font-size:18px;font-weight:800;margin-bottom:10px">'+(w?'Every step is at or near goal. Buy more leads.':'Not enough deals yet to call it.')+'</div>';
+  var grp=function(t){return '<div class="sm mut" style="margin:12px 0 2px;font-weight:800">'+t+'</div>'};
+  var row=function(l,v,r,col,on){return '<div class="row" style="padding:9px '+(on?'8px':'0')+';border-bottom:1px solid var(--line)'+(on?';border:2px solid var(--red,#ef4444);border-radius:8px':'')+'"><span style="font-weight:800">'+l+' <span class="mut" style="font-weight:400">'+v+'</span></span><span style="text-align:right;font-weight:800'+(col?';color:'+col:'')+'">'+r+'</span></div>'};
+  var st=function(s){var on=hit&&s===w;return row(s.l,s.a,P(s.r)+' <span class="sm mut" style="font-weight:400">goal '+P(s.g)+'</span>',s.x==null?'':(s.x>=0.9?'var(--green)':(on?'var(--red,#ef4444)':'var(--gold)')),on)};
+  h+=grp('Meta leads from '+md(d.lead_from)+' to '+md(d.lead_to))+row('Leads',d.leads,d.leads?fmt$(Math.round(d.spend/d.leads))+' each':'')
+   +row('Talked to',d.talked,P(d.leads?d.talked/d.leads:null))+st(S[0])+st(S[1])
+   +grp('All contracts signed '+md(d.con_from)+' to '+md(d.con_to))+row('Contracts',d.contracts,'')+st(S[2])+st(S[3]);
+  var cps=d.signed?d.spend/d.signed:0,cac=(cps&&d.closed)?cps/(d.closed/d.contracts):0,fee=d.closed?d.fees/d.closed:0;
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px">'
+   +tile('Ad cost per closing',cac?fmt$(Math.round(cac)):'\u2014')+tile('Average fee',fee?fmt$(Math.round(fee)):'\u2014',d.closed>d.paid?(d.closed-d.paid)+' closed at $0':'')
+   +tile('Fee per ad $1',cac&&fee?'$'+(fee/cac).toFixed(2):'\u2014','ads only')+tile('Signed to closed',d.days_to_close!=null?Math.round(d.days_to_close)+' days':'\u2014','middle deal')+'</div>'
+   +'<div style="margin-top:12px"><b>'+d.open_no_buyer+' open contracts have no buyer.</b> '+d.open_no_buyer_30+' of them were signed over 30 days ago.</div>'
+   +'<div class="sm mut" style="margin-top:8px">Uses leads and contracts old enough to have played out, so it doesn\u2019t change with the date buttons. \u201cClosed\u201d is out of all deals with a buyer.</div></div>';
+  return h;
+}
 async function loadFnLQ(){
   FNLQ.state='loading';
   try{
@@ -2399,6 +2439,7 @@ function render(){
     if(NICTAB==='funnel'){
       function frow(lbl,val,sub,conv){return '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row"><span style="font-weight:800">'+lbl+'</span><span style="font-weight:800">'+val+'</span></div>'+(sub?'<div class="sm mut">'+sub+'</div>':'')+(conv?'<div class="sm" style="color:var(--gold)">\u2193 '+conv+'</div>':'')+'</div>'}
       // Nov 5 (Nic): date filter on the whole-business funnel
+      h+=cfCard();
       var FR=rngBounds();h+=rngPicker();
       // Nov 6 (Nic: "the funnel must be accurate"): tracking starts Mar 2026 - nothing before it can line up with spend/leads
       var TRACK0='2026-03-01';if(FR.from<TRACK0){FR={from:TRACK0,to:FR.to,label:(RNG.k==='all'?'All (since Mar 2026)':FR.label+' (since Mar 2026)'),days:FR.days}}
@@ -2482,7 +2523,7 @@ function render(){
       var dRv=dCl.reduce(function(a,v){return a+v},0); // all closings; ROAS uses Meta closings only
       var lifeN=(D.ledger||[]).length,lifeRv=(D.ledger||[]).reduce(function(a,x){return a+(Number(x.fee)||0)},0);
       var hdr=function(t){return '<div style="font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--gold);margin:14px 0 6px;text-align:center">'+t+'</div>'};
-      h+='<div class="card"><h2>\ud83c\udf0a The whole business \u2014 '+FR.label+'</h2>'
+      h+='<div class="card"><h2>\ud83c\udf0a Activity \u2014 '+FR.label+'</h2>'
        +'<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:12px;font-weight:800;letter-spacing:.1em;margin:0 0 10px">'+[['#d6aa2e','MARKETING'],['#7a6019','SALES'],['#4a3b10','DISPO']].map(function(x){return '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+x[0]+';margin-right:5px"></span>'+x[1]+'</span>'}).join('')+'</div>'
        +fnlSvg([
          {v:(spendExact?fmt$(FS):'—'),l:'ad spend',s:(spendExact?'':'monthly only'),f:'#d6aa2e'},
