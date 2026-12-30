@@ -59,7 +59,8 @@ th{color:var(--mut);font-weight:600;font-size:10px;letter-spacing:.05em}
 .fnSt+.fnSt{margin-top:5px!important}.fnSt.top{background:#7a6019}
 .fnN{font-size:22px;font-weight:800;line-height:1.1}.fnL{font-size:12px;line-height:1.25}.fnP{font-size:12px;opacity:.9;margin-top:2px}.fnP b{font-size:14px}
 .fnTg{display:block;margin:10px auto 0;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-@media(max-width:520px){.fnLanes{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}}
+.fnOut{grid-column:1/3;grid-row:2}.fnOg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.fnOg .fnSt+.fnSt{margin-top:0!important}
+@media(max-width:520px){.fnOut{grid-row:auto}.fnLanes{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}}
 .tile{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .tiles{display:flex;gap:8px;flex-wrap:wrap}
 th{color:var(--mut);font-size:12px;font-weight:700;padding:4px 2px}
@@ -2535,9 +2536,12 @@ function render(){
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
               return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
                 +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.n,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
-          var op=!!window.FNOPEN,lbl=function(o){return (o?'\u25b4 Hide':'\u25be See')+' cash, novation, rural and creative'};
-          return '<button type="button" class="fnTg" aria-expanded="'+op+'" onclick="var o=window.FNOPEN=!window.FNOPEN;this.setAttribute(\'aria-expanded\',o);this.textContent=(o?\'\u25b4 Hide\':\'\u25be See\')+\' cash, novation, rural and creative\';this.nextElementSibling.style.display=o?\'\':\'none\'">'+lbl(op)+'</button>'
-            +'<div style="'+(op?'':'display:none')+'"><div class="fnLanes">'+lane(tk.b,'CASH','sent to buyers','assigned')+lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div></div>'})()
+          var op=!!window.FNOPEN,lbl=function(o){return (o?'\u25b4 Hide':'\u25be See')+' cash, creative, novation and rural'};
+          return '<button type="button" class="fnTg" aria-expanded="'+op+'" onclick="var o=window.FNOPEN=!window.FNOPEN;this.setAttribute(\'aria-expanded\',o);this.textContent=(o?\'\u25b4 Hide\':\'\u25be See\')+\' cash, creative, novation and rural\';this.nextElementSibling.style.display=o?\'\':\'none\'">'+lbl(op)+'</button>'
+            +'<div style="'+(op?'':'display:none')+'"><div class="fnLanes">'+lane(tk.b,'CASH','sent to buyers','assigned')+lane(tk.c,'CREATIVE','sent to buyers','assigned')
+              // Dec 30 (Nic: "dispo texts, dials and convos just belong under the cash and creative section"): calls carry no deal, so cash and creative share one number
+              +'<div class="fnOut"><div class="fnLh" style="min-height:0;margin-bottom:6px">CASH + CREATIVE TOGETHER</div><div class="fnOg">'+[['dispo texts',dTexts.toLocaleString(),''],['dials',dk.dials.toLocaleString(),''],['convos',dk.convos.toLocaleString(),dk.dials?'<b>'+pc(dk.convos,dk.dials)+'</b> of dials':'']].map(function(x){return '<div class="fnSt"><div class="fnN">'+x[1]+'</div><div class="fnL">'+x[0]+'</div>'+(x[2]?'<div class="fnP">'+x[2]+'</div>':'')+'</div>'}).join('')+'</div></div>'
+              +lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+'</div></div>'})()
        // (Nic: the dropdown sits around got photos, at the start of the dispo steps)
        +'<div style="margin-top:10px">'+fnlSvg([
          // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), offers received, walkthroughs, cancelled, assigned, closed, revenue. Types are in the dropdown above
@@ -2553,7 +2557,7 @@ function render(){
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 30 (Nic): metrics that matter but aren't a step a lead goes through live here, not in the funnel
        +hdr('OTHER METRICS')
-       +'<div class="tiles">'+[['Buyers added',bAdded.toLocaleString()],['Dispo texts',dTexts.toLocaleString()],['Dispo dials',dk.dials.toLocaleString()],['Dispo convos',dk.convos.toLocaleString(),dk.dials?pc(dk.convos,dk.dials)+' of dials':'']].map(function(x){return '<div class="tile" style="text-align:center"><div class="sm mut">'+x[0]+'</div><div style="font-size:24px;font-weight:800">'+x[1]+'</div>'+(x[2]?'<div class="sm mut">'+x[2]+'</div>':'')+'</div>'}).join('')+'</div>'
+       +'<div class="tile" style="text-align:center"><div class="sm mut">Buyers added</div><div style="font-size:24px;font-weight:800">'+bAdded.toLocaleString()+'</div></div>'
        // Dec 20 (Nic: "% of leads followed up with"): one number beside the funnel, not a step. rpc acq_followup_rate
        +(function(){var k=FR.from+'|'+(FR.to||''),f=FUR[k];if(!f){FUR[k]={state:'loading'};loadFUR(k,FR.from,FR.to);f=FUR[k]}
           var big=f.state==='ok'?(f.leads?Math.round(f.followed*100/f.leads)+'%':'\u2014'):(f.state==='err'?'\u2014':'\u2026');
