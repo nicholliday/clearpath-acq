@@ -1219,6 +1219,8 @@ async function loadAll(){
       var _s=await allRows('dispo_sent','deal_id,buyer_id,at','at');D.dsent2=_s.data||[];
       var _b=await allRows('dispo_deal_buyers','id,stage,touched_at,offer_at,walked_at');D.ddb=_b.data||[];
       var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on,out_to_buyers_on,first_offer_on,address,deal_type,is_rural,sign_metro,sell_track,listed_on,under_contract_on,offer_over_on');D.dd2=_d.data||[];
+      // Dec 30 (Nic: "5 offers on one deal and 6 on a different deal = 11 offers", "walk throughs should be tracked that way too"): one row per buyer offer and per walkthrough
+      try{var _dl=await db.from('dispo_deal_log').select('deal_id,kind,on_date,over_contract').limit(10000);D.dlog=_dl.error?null:_dl.data}catch(e){D.dlog=null}
       var _l=await allRows('closings_ledger','*');D.ledger=_l.data||[];
       // Dec 20 (Nic: contracts sent -> signed): real DocuSign seller contracts, synced every 30 min by edge fn contract-sends-sync
       try{var _cs=await db.from('contract_sends').select('envelope_id,created_at,seller_name,seller_email,address,status').eq('ds_env','prod').eq('template','docusign_sync').limit(5000);D.csend=_cs.data||[]}catch(e){D.csend=D.csend||[]}
@@ -2458,18 +2460,19 @@ function render(){
       var _ruX=function(x){return !!x.is_rural||x.sign_metro==='rural'};
       // Dec 30 (Nic: "rural and novation were their own section"): four types. novation = signed a novation (sell_track listing on a non-rural deal = novation entered as cash); rural = any other rural deal, whether it was sent to buyers or listed; cash = the rest
       var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':x.sell_track==='rural'?'r':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
-      var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,ph:0,po:0,out:0,ofr:0,ov:0,uc:0}});(function(){var seen={},all=[];
+      var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,ph:0,po:0,out:0,ofr:0,ov:0,uc:0,od:0}});(function(){var seen={},all=[],lg={};(D.dlog||[]).forEach(function(o){if(o.kind!=='offer')return;var g=lg[o.deal_id]||(lg[o.deal_id]={n:0,ov:0});g.n++;if(o.over_contract)g.ov++});
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         // the CRM's signed date wins: the dispo app often stamps the next day, which put a Nov 30 contract in December
         var crmOn={};(D.leads||[]).forEach(function(l){if(l.ghl_opp_id&&l.contracted_on)crmOn[l.ghl_opp_id]=String(l.contracted_on).slice(0,10)});
         (D.dd2||[]).filter(function(x){return x.contract_date}).map(function(x){var c=crmOn[x.ghl_opportunity_id];return c&&Math.abs(new Date(c)-new Date(String(x.contract_date).slice(0,10)))<=3*864e5?Object.assign({},x,{contract_date:c}):x}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
           if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,dlF,FR.to)};all.push(f)}
-          var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;if(x.offer_over_on)f.ov=1;
+          var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(lg[x.id]){f.ofr=(f.ofr||0)+lg[x.id].n;f.ov=(f.ov||0)+lg[x.id].ov}
           if(x.under_contract_on||x.assignment_signed_on||x.emd_in_at||x.closed_at)f.uc=1});
-        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;[tk[f.k],tk.t].forEach(function(t){t.n++;if(f.ph)t.ph++;if(!(f.k==='n'?f.li:f.k==='b'?f.sent:(f.sent||f.li)))return;t.out++;if(f.ph)t.po++;if(!f.ofr)return;t.ofr++;if(f.ov)t.ov++;if(f.uc)t.uc++})})})();
+        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;[tk[f.k],tk.t].forEach(function(t){t.n++;if(f.ph)t.ph++;if(!(f.k==='n'?f.li:f.k==='b'?f.sent:(f.sent||f.li)))return;t.out++;if(f.ph)t.po++;if(!f.ofr)return;t.od++;t.ofr+=f.ofr;t.ov+=f.ov;if(f.uc)t.uc++})})})();
       var dlOk=!FR.to||FR.to>'2026-10-01'; // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026; a longer range (All) counts from there and says so
       var dlS=dlCut?' since Oct 1':'';
+      var lgOk=dlOk&&!!D.dlog, perD=function(a,b){return b?(a/b).toFixed(1):''}; // total offers, so offers per deal, not a %
       // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
       // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count; ones DocuSign expired on its own (120 days, never signed) still do.
       var csDeals=(function(){var rows=(D.csend||[]).filter(function(x){return x.status!=='voided'&&x.created_at}).sort(function(a,b){return a.created_at<b.created_at?-1:1});
@@ -2496,7 +2499,7 @@ function render(){
       var dTexts=(D.dtexts||[]).filter(function(x){return inR(x.created_at)}).length; // texts Devon sent to buyers himself
       // Nov 6 (Nic: "we didnt track walk throughs before"): only count from Nov 5 2026, when walked_at started being stamped
       var WALK0='2026-11-05';
-      var dWalk=(D.ddb||[]).filter(function(x){return x.walked_at&&chiDay(x.walked_at)>=WALK0&&inR(x.walked_at)}).length;
+      var dWalk=(D.dlog||[]).filter(function(x){return x.kind==='walkthrough'&&x.on_date>=WALK0&&inRange(x.on_date,FR.from,FR.to)}).length; // every visit on its own date
       var walkNone=!!(FR.to&&FR.to<=WALK0), walkNote=walkNone?'not tracked':(FR.from<WALK0?'since Nov 5':'');
       // assigned = first of assignment signed / EMD in, per deal (dispo app); before Aug use the old tracker's EMD In
       var dAsn=bizAsn(FR.from,FR.to);
@@ -2532,10 +2535,10 @@ function render(){
        ],4)
        +(function(){
           var lane=function(t,name,outL,ucL){
-            var st=[{l:'signed',n:t.n},{l:'got photos',n:t.ph,d:t.n,w:'of signed'},{l:outL,n:t.out,p:t.po,d:t.ph,w:'of photos'},{l:'offers received',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:'over contract price',n:t.ov,d:t.ofr,w:'of offers'},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
+            var st=[{l:'signed',n:t.n},{l:'got photos',n:t.ph,d:t.n,w:'of signed'},{l:outL,n:t.out,p:t.po,d:t.ph,w:'of photos'},{l:'offers received',n:t.ofr,d:t.out,per:1,w:'per deal',lg:1},{l:'over contract price',n:t.ov,d:t.ofr,w:'of offers',lg:1},{l:ucL,n:t.uc,d:t.od,w:'of deals with offers'}];
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
-              return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
-                +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.p==null?x.n:x.p,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
+              return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+((x.lg?lgOk:dlOk)?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
+                +(i?'<div class="fnP">'+(dlOk&&x.d&&(!x.lg||lgOk)?'<b>'+(x.per?perD(x.n,x.d):pc(x.p==null?x.n:x.p,x.d))+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
           var op=!!window.FNOPEN,lbl=function(o){return (o?'\u25b4 Hide':'\u25be See')+' cash, creative, novation and rural'};
           return '<button type="button" class="fnTg" aria-expanded="'+op+'" onclick="var o=window.FNOPEN=!window.FNOPEN;this.setAttribute(\'aria-expanded\',o);this.textContent=(o?\'\u25b4 Hide\':\'\u25be See\')+\' cash, creative, novation and rural\';this.nextElementSibling.style.display=o?\'\':\'none\'">'+lbl(op)+'</button>'
             +'<div style="'+(op?'':'display:none')+'"><div class="fnLanes">'+lane(tk.b,'CASH','sent to buyers','assigned')+lane(tk.c,'CREATIVE','sent to buyers','assigned')
@@ -2547,10 +2550,10 @@ function render(){
          // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), offers received, walkthroughs, cancelled, assigned, closed, revenue. Types are in the dropdown above
          // (Nic: "the % of ones we got photos back on"): of the deals with photos, how many went out. A deal can go out with no photos (Aldana, Lopez), so this is counted, not 20 / 31
          {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.ph?pc(tk.t.po,tk.t.ph):''),f:'#4a3b10'},
-         {v:(dlOk?tk.t.ofr:'\u2014'),l:'offers received',s:(dlOk&&tk.t.out?pc(tk.t.ofr,tk.t.out)+' of shared':''),f:'#4a3b10'},
-         // Dec 30 (Nic: "offers recieved over our contract price"): deals where a buyer offered more than our signed price with the seller
-         {v:(dlOk?tk.t.ov:'\u2014'),l:'over contract price',s:(dlOk&&tk.t.ofr?pc(tk.t.ov,tk.t.ofr)+' of offers':''),f:'#4a3b10'},
-         {v:(walkNone?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
+         {v:(lgOk?tk.t.ofr:'\u2014'),l:'offers received',s:(lgOk&&tk.t.out?perD(tk.t.ofr,tk.t.out)+' per deal shared':''),f:'#4a3b10'},
+         // Dec 30 (Nic: "offers recieved over our contract price"): offers higher than our signed price with the seller
+         {v:(lgOk?tk.t.ov:'\u2014'),l:'over contract price',s:(lgOk&&tk.t.ofr?pc(tk.t.ov,tk.t.ofr)+' of offers':''),f:'#4a3b10'},
+         {v:(walkNone||!D.dlog?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
          {v:dCx,l:'cancelled',f:'#4a3b10'},
          {v:dAsn,l:'assigned',f:'#4a3b10'},
          {v:dCl.length,l:'closed',f:'#4a3b10'},
