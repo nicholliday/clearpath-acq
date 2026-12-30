@@ -1210,7 +1210,7 @@ async function loadAll(){
       var _k=await allRows('dispo_kpi_daily','id,rep_id,day,dials,convos,talk_seconds');D.dkpi=_k.data||[];
       var _s=await allRows('dispo_sent','deal_id,buyer_id,at','at');D.dsent2=_s.data||[];
       var _b=await allRows('dispo_deal_buyers','id,stage,touched_at,offer_at,walked_at');D.ddb=_b.data||[];
-      var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on');D.dd2=_d.data||[];
+      var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on,address');D.dd2=_d.data||[];
       var _l=await allRows('closings_ledger','*');D.ledger=_l.data||[];
       // Dec 20 (Nic: contracts sent -> signed): real DocuSign seller contracts, synced every 30 min by edge fn contract-sends-sync
       try{var _cs=await db.from('contract_sends').select('envelope_id,created_at,seller_name,seller_email,address,status').eq('ds_env','prod').eq('template','docusign_sync').limit(5000);D.csend=_cs.data||[]}catch(e){D.csend=D.csend||[]}
@@ -2442,7 +2442,14 @@ function render(){
       var evC=function(kind,noSeed){var seen={};(D.lev||[]).forEach(function(e){if(e.kind===kind&&!(noSeed&&e.seed)&&inR(e.at))seen[e.contact_id]=1});return Object.keys(seen).length};
       var rejN=evC('rejected',true),off2N=evC('second_offer'),wonN=evC('won_back'),evPart=FR.from<'2026-12-19';
       // Dec 19 (Nic: "% of contracts we receive photos on"): dispo contracts signed in range that have a photos date (photos_seen_on, set automatically)
-      var phCt=0,phN=0;(D.dd2||[]).forEach(function(x){if(x.contract_date&&inRange(x.contract_date,FR.from,FR.to)){phCt++;if(x.photos_seen_on)phN++}});
+      // Dec 30 (Nic: "0 room for data error"): the same house entered twice within 120 days counts once, on its first contract date
+      var phCt=0,phN=0;(function(){var seen={};
+        var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
+        (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
+          var k=hk(x.address)||x.id,f=seen[k];
+          if(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5){if(x.photos_seen_on&&!f.ph){f.ph=1;if(f.on)phN++}return}
+          f=seen[k]={d:x.contract_date,ph:!!x.photos_seen_on,on:inRange(x.contract_date,FR.from,FR.to)};
+          if(f.on){phCt++;if(f.ph)phN++}})})();
       // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
       // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count; ones DocuSign expired on its own (120 days, never signed) still do.
       var csDeals=(function(){var rows=(D.csend||[]).filter(function(x){return x.status!=='voided'&&x.created_at}).sort(function(a,b){return a.created_at<b.created_at?-1:1});
