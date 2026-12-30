@@ -2547,13 +2547,14 @@ function render(){
               +lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+'</div></div>'})()
        // (Nic: the dropdown sits around got photos, at the start of the dispo steps)
        +'<div style="margin-top:10px">'+fnlSvg([
-         // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), offers received, walkthroughs, cancelled, assigned, closed, revenue. Types are in the dropdown above
+         // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), walkthroughs, offers received, over contract price, cancelled, assigned, closed, revenue. Types are in the dropdown above
          // (Nic: "the % of ones we got photos back on"): of the deals with photos, how many went out. A deal can go out with no photos (Aldana, Lopez), so this is counted, not 20 / 31
          {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.ph?pc(tk.t.po,tk.t.ph):''),f:'#4a3b10'},
+         // Dec 30 (Nic): more walkthroughs than offers, so walkthroughs sit above offers
+         {v:(walkNone||!D.dlog?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
          {v:(lgOk?tk.t.ofr:'\u2014'),l:'offers received',s:(lgOk&&tk.t.out?perD(tk.t.ofr,tk.t.out)+' per deal shared':''),f:'#4a3b10'},
          // Dec 30 (Nic: "offers recieved over our contract price"): offers higher than our signed price with the seller
          {v:(lgOk?tk.t.ov:'\u2014'),l:'over contract price',s:(lgOk&&tk.t.ofr?pc(tk.t.ov,tk.t.ofr)+' of offers':''),f:'#4a3b10'},
-         {v:(walkNone||!D.dlog?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
          {v:dCx,l:'cancelled',f:'#4a3b10'},
          {v:dAsn,l:'assigned',f:'#4a3b10'},
          {v:dCl.length,l:'closed',f:'#4a3b10'},
