@@ -2445,7 +2445,7 @@ function render(){
       // Dec 30 (Nic: "0 room for data error"): the same house entered twice within 120 days counts once, on its first contract date
       // Dec 30 (Nic: "some deals get listed and not directly sent to buyers AT ALL"): after signing there are two tracks.
       // listing = novation or rural (sell_track overrides a wrong deal type); buyers = everything else. Each step is a share of the one before it.
-      var isListTrk=function(x){return x.sell_track?x.sell_track==='listing':(x.deal_type==='novation'||!!x.is_rural||x.sign_metro==='rural')};
+      var isListTrk=function(x){return x.sell_track?x.sell_track==='listing':(x.deal_type==='novation'||!!x.listed_on&&(!!x.is_rural||x.sign_metro==='rural')||!x.out_to_buyers_on&&(!!x.is_rural||x.sign_metro==='rural'))}; // a rural cash deal that went to buyers and was never listed counts with cash local
       var phCt=0,phN=0,tk={b:{n:0,out:0,ofr:0,uc:0},l:{n:0,out:0,ofr:0,uc:0}};(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
