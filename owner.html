@@ -2531,8 +2531,7 @@ function render(){
          {v:stlFmt(FL.talk),l:'talk time',f:'#7a6019'},
          {v:FL.offers,l:'offers',s:(FL.convos?pc(FL.offers,FL.convos)+' of convos':''),f:'#7a6019'},
          {v:(csHave?csN:'\u2014'),l:'contracts sent',s:(csHave?(FL.offers?pc(csN,FL.offers)+' of offers':''):((D.csend||[]).length?'tracked since Jul 1':'waiting on DocuSign')),f:'#7a6019'},
-         {v:FL.contracts,l:'signed',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'},
-         {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+(dlCut?dlS:' signed'):''),f:'#4a3b10'}
+         {v:FL.contracts,l:'signed',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'}
        ],4)
        +(function(){
           var lane=function(t,name,outL,ucL){
@@ -2546,9 +2545,10 @@ function render(){
               // Dec 30 (Nic: "dispo texts, dials and convos just belong under the cash and creative section"): calls carry no deal, so cash and creative share one number
               +'<div class="fnOut"><div class="fnLh" style="min-height:0;margin-bottom:6px">CASH + CREATIVE TOGETHER</div><div class="fnOg">'+[['dispo texts',dTexts.toLocaleString(),''],['dials',dk.dials.toLocaleString(),''],['convos',dk.convos.toLocaleString(),dk.dials?'<b>'+pc(dk.convos,dk.dials)+'</b> of dials':'']].map(function(x){return '<div class="fnSt"><div class="fnN">'+x[1]+'</div><div class="fnL">'+x[0]+'</div>'+(x[2]?'<div class="fnP">'+x[2]+'</div>':'')+'</div>'}).join('')+'</div></div>'
               +lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+'</div></div>'})()
-       // (Nic: the dropdown sits around got photos, at the start of the dispo steps)
+       // (Nic: the dropdown sits above got photos, between signed and the dispo steps)
        +'<div style="margin-top:10px">'+fnlSvg([
-         // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), walkthroughs, offers received, over contract price, cancelled, assigned, closed, revenue. Types are in the dropdown above
+         {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+(dlCut?dlS:' signed'):''),f:'#4a3b10'},
+         // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), walkthroughs, offers received, over contract price, cancelled, assigned, closed, revenue. Types are in the dropdown above got photos
          // (Nic: "the % of ones we got photos back on"): of the deals with photos, how many went out. A deal can go out with no photos (Aldana, Lopez), so this is counted, not 20 / 31
          {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.ph?pc(tk.t.po,tk.t.ph):''),f:'#4a3b10'},
          // Dec 30 (Nic): more walkthroughs than offers, so walkthroughs sit above offers. The count is every visit; the % is the share of shared properties that got walked at least once
@@ -2562,7 +2562,7 @@ function render(){
          {v:dAsn,l:'assigned',s:(dlOk&&tk.t.out?pc(tk.t.as,tk.t.out)+' of shared'+dlS:''),f:'#4a3b10'},
          {v:dCl.length,l:'closed',s:(dlOk&&tk.t.as?pc(tk.t.cl,tk.t.as)+' of assigned'+dlS:''),f:'#4a3b10'},
          {v:fmt$(Math.round(dRv)),l:'revenue',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
-       ],4,14)+'</div>'
+       ],4,13)+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 30 (Nic): metrics that matter but aren't a step a lead goes through live here, not in the funnel
