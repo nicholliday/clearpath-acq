@@ -58,8 +58,7 @@ th{color:var(--mut);font-weight:600;font-size:10px;letter-spacing:.05em}
 .fnSt{background:#4a3b10;color:#fff;border-radius:6px;padding:8px 4px;text-align:center;border:2px solid transparent}
 .fnSt+.fnSt{margin-top:5px!important}.fnSt.top{background:#7a6019}
 .fnN{font-size:22px;font-weight:800;line-height:1.1}.fnL{font-size:12px;line-height:1.25}.fnP{font-size:12px;opacity:.9;margin-top:2px}.fnP b{font-size:14px}
-.fnSt.bad{border-color:var(--red);background:#5a1a1a}.fnC{font-size:10px;font-weight:800;letter-spacing:.06em;color:#FCA5A5;margin-top:2px}
-@media(max-width:520px){.fnLanes{gap:5px}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}.fnC{font-size:9px;letter-spacing:0}}
+@media(max-width:520px){.fnLanes{gap:5px}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}}
 .tile{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .tiles{display:flex;gap:8px;flex-wrap:wrap}
 th{color:var(--mut);font-size:12px;font-weight:700;padding:4px 2px}
@@ -2525,14 +2524,12 @@ function render(){
          {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+' contracts':''),f:'#4a3b10'}
        ],7)
        // Dec 30 (Nic: cash local vs novation / rural vs creative): one funnel down to signed, then three lanes side by side.
-       // Red = the weakest step in that lane; a step out of fewer than 3 deals is too small to call.
        +(function(){
           var lane=function(t,name,outL,ucL){
             var st=[{l:'signed',n:t.n},{l:outL,n:t.out,d:t.n,w:'of signed'},{l:'got an offer',n:t.ofr,d:t.out,w:'of '+(outL==='listed'?'listed':'sent')},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
-            var worst=-1,lo=2;if(dlOk)st.forEach(function(x,i){if(i&&x.d>=3&&x.n/x.d<lo){lo=x.n/x.d;worst=i}});
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
-              return '<div class="fnSt'+(i?'':' top')+(i===worst?' bad':'')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
-                +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.n,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+(i===worst?'<div class="fnC">CONSTRAINT</div>':'')+'</div>'}).join('')+'</div>'};
+              return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
+                +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.n,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
           return '<div class="fnLanes">'+lane(tk.b,'CASH LOCAL','sent to buyers','assigned')+lane(tk.l,'NOVATION / RURAL','listed','under contract')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div>'
             +(dlOk?'':'<div class="sm mut" style="text-align:center;margin-top:6px">The lanes are checked for contracts signed since Oct 1, so pick a range that starts then or later</div>')})()
        +'<div style="margin-top:14px">'+fnlSvg([
