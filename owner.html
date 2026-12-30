@@ -53,12 +53,13 @@ th{color:var(--mut);font-weight:600;font-size:10px;letter-spacing:.05em}
 .mut{color:var(--mut)}.sm{font-size:11px}.warn{color:var(--red);font-size:11px;font-weight:700}
 
 /* owner-app extras */
-.fnLanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:760px;margin:14px auto 0}
+.fnLanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:860px;margin:14px auto 0}
 .fnLh{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--gold);text-align:center;min-height:32px;display:flex;align-items:center;justify-content:center}
 .fnSt{background:#4a3b10;color:#fff;border-radius:6px;padding:8px 4px;text-align:center;border:2px solid transparent}
 .fnSt+.fnSt{margin-top:5px!important}.fnSt.top{background:#7a6019}
 .fnN{font-size:22px;font-weight:800;line-height:1.1}.fnL{font-size:12px;line-height:1.25}.fnP{font-size:12px;opacity:.9;margin-top:2px}.fnP b{font-size:14px}
-@media(max-width:520px){.fnLanes{gap:5px}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}}
+.fnTg{display:block;margin:10px auto 0;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+@media(max-width:520px){.fnLanes{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.fnLh{font-size:10.5px;letter-spacing:.02em}.fnL{font-size:11px}.fnP{font-size:10.5px}.fnP b{display:block}}
 .tile{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .tiles{display:flex;gap:8px;flex-wrap:wrap}
 th{color:var(--mut);font-size:12px;font-weight:700;padding:4px 2px}
@@ -2453,16 +2454,19 @@ function render(){
       // listing = novation or rural (sell_track overrides a wrong deal type); buyers = everything else. Each step is a share of the one before it.
       // Dec 30 (Nic: "theres creative deals too"): creative = subject-to or seller finance, a third lane sold to buyers like cash
       var isCrTrk=function(x){return x.sell_track?x.sell_track==='creative':(x.deal_type==='subto'||x.deal_type==='seller_finance')};
-      var isListTrk=function(x){return x.sell_track?x.sell_track==='listing':(x.deal_type==='novation'||!!x.listed_on&&(!!x.is_rural||x.sign_metro==='rural')||!x.out_to_buyers_on&&(!!x.is_rural||x.sign_metro==='rural'))}; // a rural cash deal that went to buyers and was never listed counts with cash local
-      var phCt=0,phN=0,tk={b:{n:0,out:0,ofr:0,uc:0},l:{n:0,out:0,ofr:0,uc:0},c:{n:0,out:0,ofr:0,uc:0}};(function(){var seen={},all=[];
+      var _ruX=function(x){return !!x.is_rural||x.sign_metro==='rural'};
+      // Dec 30 (Nic: "rural and novation were their own section"): four types. novation = signed a novation (sell_track listing on a non-rural deal = novation entered as cash); rural = any other rural deal, whether it was sent to buyers or listed; cash = the rest
+      var trkOf=function(x){return isCrTrk(x)?'c':x.sell_track==='buyers'?'b':(x.deal_type==='novation'||x.sell_track==='listing'&&!_ruX(x))?'n':_ruX(x)?'r':'b'};
+      var phCt=0,phN=0,dlCut=!FR.from||FR.from<'2026-10-01',dlF=dlCut?'2026-10-01':FR.from,tk={};'bnrct'.split('').forEach(function(k){tk[k]={n:0,out:0,ofr:0,uc:0}});(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
-          if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,FR.from,FR.to)};all.push(f)}
-          if(isCrTrk(x))f.cr=1;else if(isListTrk(x))f.lt=1;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;
+          if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,dlF,FR.to)};all.push(f)}
+          var k2=trkOf(x);if(!f.k||'cnrb'.indexOf(k2)<'cnrb'.indexOf(f.k))f.k=k2;if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.sent=1;if(x.listed_on)f.li=1;if(x.first_offer_on)f.ofr=1;
           if(x.under_contract_on||x.assignment_signed_on||x.emd_in_at||x.closed_at)f.uc=1});
-        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;var t=f.cr?tk.c:f.lt?tk.l:tk.b;t.n++;if(!(f.cr?(f.sent||f.li):f.lt?f.li:f.sent))return;t.out++;if(!f.ofr)return;t.ofr++;if(f.uc)t.uc++})})();
-      var dlOk=!!(FR.from&&FR.from>='2026-10-01'); // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026
+        all.forEach(function(f){if(!f.on)return;phCt++;if(f.ph)phN++;[tk[f.k],tk.t].forEach(function(t){t.n++;if(!(f.k==='n'?f.li:f.k==='b'?f.sent:(f.sent||f.li)))return;t.out++;if(!f.ofr)return;t.ofr++;if(f.uc)t.uc++})})})();
+      var dlOk=!FR.to||FR.to>'2026-10-01'; // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026; a longer range (All) counts from there and says so
+      var dlS=dlCut?' since Oct 1':'';
       // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
       // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count; ones DocuSign expired on its own (120 days, never signed) still do.
       var csDeals=(function(){var rows=(D.csend||[]).filter(function(x){return x.status!=='voided'&&x.created_at}).sort(function(a,b){return a.created_at<b.created_at?-1:1});
@@ -2521,18 +2525,22 @@ function render(){
          {v:FL.offers,l:'offers',s:(FL.convos?pc(FL.offers,FL.convos)+' of convos':''),f:'#7a6019'},
          {v:(csHave?csN:'\u2014'),l:'contracts sent',s:(csHave?(FL.offers?pc(csN,FL.offers)+' of offers':''):((D.csend||[]).length?'tracked since Jul 1':'waiting on DocuSign')),f:'#7a6019'},
          {v:FL.contracts,l:'signed',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'},
-         {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+' contracts':''),f:'#4a3b10'}
-       ],7)
-       // Dec 30 (Nic: cash local vs novation / rural vs creative): one funnel down to signed, then three lanes side by side.
+         {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+(dlCut?dlS:' signed'):''),f:'#4a3b10'},
+         // Dec 30 (Nic: "the sum of those 4 sections with the option to click like a drop down"): totals here, types in the dropdown below
+         {v:(dlOk?tk.t.out:'\u2014'),l:'sent or listed',s:(dlOk&&tk.t.n?pc(tk.t.out,tk.t.n)+(dlCut?dlS:' of '+tk.t.n+' signed'):''),f:'#4a3b10'},
+         {v:(dlOk?tk.t.ofr:'\u2014'),l:'got an offer',s:(dlOk&&tk.t.out?pc(tk.t.ofr,tk.t.out)+' of sent or listed':''),f:'#4a3b10'},
+         {v:(dlOk?tk.t.uc:'\u2014'),l:'buyer signed',s:(dlOk&&tk.t.ofr?pc(tk.t.uc,tk.t.ofr)+' of offers':''),f:'#4a3b10'}
+       ],6)
        +(function(){
           var lane=function(t,name,outL,ucL){
-            var st=[{l:'signed',n:t.n},{l:outL,n:t.out,d:t.n,w:'of signed'},{l:'got an offer',n:t.ofr,d:t.out,w:'of '+(outL==='listed'?'listed':'sent')},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
+            var st=[{l:'signed',n:t.n},{l:outL,n:t.out,d:t.n,w:'of signed'},{l:'got an offer',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
               return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
                 +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.n,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
-          return '<div class="fnLanes">'+lane(tk.b,'CASH LOCAL','sent to buyers','assigned')+lane(tk.l,'NOVATION / RURAL','listed','under contract')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div>'
-            +(dlOk?'':'<div class="sm mut" style="text-align:center;margin-top:6px">The lanes are checked for contracts signed since Oct 1, so pick a range that starts then or later</div>')})()
-       +'<div style="margin-top:14px">'+fnlSvg([
+          var op=!!window.FNOPEN,lbl=function(o){return (o?'\u25b4 Hide':'\u25be See')+' cash, novation, rural and creative'};
+          return '<button type="button" class="fnTg" aria-expanded="'+op+'" onclick="var o=window.FNOPEN=!window.FNOPEN;this.setAttribute(\'aria-expanded\',o);this.textContent=(o?\'\u25b4 Hide\':\'\u25be See\')+\' cash, novation, rural and creative\';this.nextElementSibling.style.display=o?\'\':\'none\'">'+lbl(op)+'</button>'
+            +'<div style="'+(op?'':'display:none')+'"><div class="fnLanes">'+lane(tk.b,'CASH','sent to buyers','assigned')+lane(tk.n,'NOVATION','listed','under contract')+lane(tk.r,'RURAL','sent or listed','buyer signed')+lane(tk.c,'CREATIVE','sent to buyers','assigned')+'</div></div>'})()
+       +'<div style="margin-top:10px">'+fnlSvg([
          {v:dTexts.toLocaleString(),l:'dispo texts',f:'#4a3b10'},
          {v:dk.dials.toLocaleString(),l:'dials',f:'#4a3b10'},
          {v:dk.convos,l:'convos',s:(dk.dials?pc(dk.convos,dk.dials)+' of dials':''),f:'#4a3b10'},
@@ -2541,7 +2549,7 @@ function render(){
          {v:dAsn,l:'assigned',f:'#4a3b10'},
          {v:dCl.length,l:'closed',f:'#4a3b10'},
          {v:fmt$(Math.round(dRv)),l:'',s:(spendExact&&FS?'Meta ROAS '+(Math.round(metaRv/FS*10)/10)+'x':''),f:'#4a3b10'}
-       ],7,14)+'</div>'
+       ],6,17)+'</div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">Lifetime (all of GHL, incl. before Mar 2026): <b style="color:var(--text)">'+lifeN+' closed \u00b7 '+fmt$(Math.round(lifeRv))+'</b></div>'
        +'<div class="sm mut" style="margin-top:8px;text-align:center">'+fmt$(FL.pipeRev)+' projected in pipe</div>'
        // Dec 30 (Nic): metrics that matter but aren't a step a lead goes through live here, not in the funnel
