@@ -2532,7 +2532,7 @@ function render(){
        ],5)
        +(function(){
           var lane=function(t,name,outL,ucL){
-            var st=[{l:'signed',n:t.n},{l:'got photos',n:t.ph,d:t.n,w:'of signed'},{l:outL,n:t.out,p:t.po,d:t.ph,w:'of photos ('+t.po+' of '+t.ph+')'},{l:'offers received',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
+            var st=[{l:'signed',n:t.n},{l:'got photos',n:t.ph,d:t.n,w:'of signed'},{l:outL,n:t.out,p:t.po,d:t.ph,w:'of photos'},{l:'offers received',n:t.ofr,d:t.out,w:'of '+(outL==='sent to buyers'?'sent':outL)},{l:ucL,n:t.uc,d:t.ofr,w:'of offers'}];
             return '<div class="fnLane"><div class="fnLh">'+name+'</div>'+st.map(function(x,i){
               return '<div class="fnSt'+(i?'':' top')+'" style="margin:0 '+(i*2.5)+'%"><div class="fnN">'+(dlOk?x.n:'\u2014')+'</div><div class="fnL">'+x.l+'</div>'
                 +(i?'<div class="fnP">'+(dlOk&&x.d?'<b>'+pc(x.p==null?x.n:x.p,x.d)+'</b> '+x.w:'\u2014')+'</div>':'')+'</div>'}).join('')+'</div>'};
@@ -2546,7 +2546,7 @@ function render(){
        +'<div style="margin-top:10px">'+fnlSvg([
          // Dec 30 (Nic): dispo steps, in his order: got photos, shared with market (went to buyers and/or listed), offers received, walkthroughs, cancelled, assigned, closed, revenue. Types are in the dropdown above
          // (Nic: "the % of ones we got photos back on"): of the deals with photos, how many went out. A deal can go out with no photos (Aldana, Lopez), so this is counted, not 20 / 31
-         {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.ph?pc(tk.t.po,tk.t.ph)+' ('+tk.t.po+' of '+tk.t.ph+')':''),f:'#4a3b10'},
+         {v:(dlOk?tk.t.out:'\u2014'),l:'shared with market',s:(dlOk&&tk.t.ph?pc(tk.t.po,tk.t.ph):''),f:'#4a3b10'},
          {v:(dlOk?tk.t.ofr:'\u2014'),l:'offers received',s:(dlOk&&tk.t.out?pc(tk.t.ofr,tk.t.out)+' of shared':''),f:'#4a3b10'},
          {v:(walkNone?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
          {v:dCx,l:'cancelled',f:'#4a3b10'},
