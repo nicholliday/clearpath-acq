@@ -1210,7 +1210,7 @@ async function loadAll(){
       var _k=await allRows('dispo_kpi_daily','id,rep_id,day,dials,convos,talk_seconds');D.dkpi=_k.data||[];
       var _s=await allRows('dispo_sent','deal_id,buyer_id,at','at');D.dsent2=_s.data||[];
       var _b=await allRows('dispo_deal_buyers','id,stage,touched_at,offer_at,walked_at');D.ddb=_b.data||[];
-      var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on,address');D.dd2=_d.data||[];
+      var _d=await allRows('dispo_deals','id,assignment_signed_on,emd_in_at,closed_at,closed_fee,ghl_opportunity_id,stage,dead_at,contract_date,photos_seen_on,out_to_buyers_on,first_offer_on,address');D.dd2=_d.data||[];
       var _l=await allRows('closings_ledger','*');D.ledger=_l.data||[];
       // Dec 20 (Nic: contracts sent -> signed): real DocuSign seller contracts, synced every 30 min by edge fn contract-sends-sync
       try{var _cs=await db.from('contract_sends').select('envelope_id,created_at,seller_name,seller_email,address,status').eq('ds_env','prod').eq('template','docusign_sync').limit(5000);D.csend=_cs.data||[]}catch(e){D.csend=D.csend||[]}
@@ -2443,13 +2443,15 @@ function render(){
       var rejN=evC('rejected',true),off2N=evC('second_offer'),wonN=evC('won_back'),evPart=FR.from<'2026-12-19';
       // Dec 19 (Nic: "% of contracts we receive photos on"): dispo contracts signed in range that have a photos date (photos_seen_on, set automatically)
       // Dec 30 (Nic: "0 room for data error"): the same house entered twice within 120 days counts once, on its first contract date
-      var phCt=0,phN=0;(function(){var seen={};
+      // Dec 30 (Nic): of the deals with photos, how many really went to a buyer or got listed (out_to_buyers_on), and how many of those got a price from a buyer, phone counts (first_offer_on). Each step is a share of the one before it.
+      var phCt=0,phN=0,outN=0,ofrN=0;(function(){var seen={},all=[];
         var hk=function(a){var w=String(a||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return w.length>2&&/^\d+$/.test(w[0])?w.slice(0,3).join(' '):''};
         (D.dd2||[]).filter(function(x){return x.contract_date}).sort(function(a,b){return a.contract_date<b.contract_date?-1:1}).forEach(function(x){
           var k=hk(x.address)||x.id,f=seen[k];
-          if(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5){if(x.photos_seen_on&&!f.ph){f.ph=1;if(f.on)phN++}return}
-          f=seen[k]={d:x.contract_date,ph:!!x.photos_seen_on,on:inRange(x.contract_date,FR.from,FR.to)};
-          if(f.on){phCt++;if(f.ph)phN++}})})();
+          if(!(f&&new Date(x.contract_date)-new Date(f.d)<120*864e5)){f=seen[k]={d:x.contract_date,on:inRange(x.contract_date,FR.from,FR.to)};all.push(f)}
+          if(x.photos_seen_on)f.ph=1;if(x.out_to_buyers_on)f.out=1;if(x.first_offer_on)f.ofr=1});
+        all.forEach(function(f){if(!f.on)return;phCt++;if(!f.ph)return;phN++;if(!f.out)return;outN++;if(f.ofr)ofrN++})})();
+      var dlOk=!!(FR.from&&FR.from>='2026-10-01'); // photos, sent/listed and offers are only checked for contracts signed since Oct 1 2026
       // Dec 20 (Nic: "if we send it to the seller's wife that = 1, cash and novation also = 1"): one per seller deal.
       // Envelopes are the same deal when they share a seller email, a street address, or a seller last name within 14 days. Voided ones don't count; ones DocuSign expired on its own (120 days, never signed) still do.
       var csDeals=(function(){var rows=(D.csend||[]).filter(function(x){return x.status!=='voided'&&x.created_at}).sort(function(a,b){return a.created_at<b.created_at?-1:1});
@@ -2473,9 +2475,7 @@ function render(){
       var aTexts=0;(D.acqtx||[]).forEach(function(x){if(inRange(String(x.day).slice(0,10),FR.from,FR.to))aTexts+=x.texts||0});
       // buyers added = put on the BUYERS LIST in range; not "not a buyer", not merged; the Aug 31 2026 bulk import (342) is not real adds
       var bAdded=(D.dbuyers||[]).filter(function(x){var d=chiDay(x.added_to_list_at);return !x.not_a_buyer&&!x.merged_into&&d!=='2026-08-31'&&inRange(d,FR.from,FR.to)}).length;
-      var dSends=(D.dsent2||[]).filter(function(x){return inR(x.at)}).length; // deal links sent (1 per buyer per deal)
       var dTexts=(D.dtexts||[]).filter(function(x){return inR(x.created_at)}).length; // texts Devon sent to buyers himself
-      var dOff=(D.ddb||[]).filter(function(x){return inR(x.offer_at)}).length;
       // Nov 6 (Nic: "we didnt track walk throughs before"): only count from Nov 5 2026, when walked_at started being stamped
       var WALK0='2026-11-05';
       var dWalk=(D.ddb||[]).filter(function(x){return x.walked_at&&chiDay(x.walked_at)>=WALK0&&inR(x.walked_at)}).length;
@@ -2510,13 +2510,13 @@ function render(){
          {v:FL.offers,l:'offers',s:(FL.convos?pc(FL.offers,FL.convos)+' of convos':''),f:'#7a6019'},
          {v:(csHave?csN:'\u2014'),l:'contracts sent',s:(csHave?(FL.offers?pc(csN,FL.offers)+' of offers':''):((D.csend||[]).length?'tracked since Jul 1':'waiting on DocuSign')),f:'#7a6019'},
          {v:FL.contracts,l:'contracts',s:(csHave&&csN?pc(FL.contracts,csN)+' of sent':(FL.offers?pc(FL.contracts,FL.offers)+' of offers':'')),f:'#7a6019'},
-         {v:phN,l:'got photos',s:(phCt?pc(phN,phCt)+' of '+phCt+' contracts':''),f:'#4a3b10'},
+         {v:(dlOk?phN:'\u2014'),l:'got photos',s:(!dlOk?'checked since Oct 1':phCt?pc(phN,phCt)+' of '+phCt+' contracts':''),f:'#4a3b10'},
          {v:bAdded,l:'buyers added',f:'#4a3b10'},
          {v:dTexts.toLocaleString(),l:'dispo texts',f:'#4a3b10'},
          {v:dk.dials.toLocaleString(),l:'dials',f:'#4a3b10'},
          {v:dk.convos,l:'convos',s:(dk.dials?pc(dk.convos,dk.dials)+' of dials':''),f:'#4a3b10'},
-         {v:dSends.toLocaleString(),l:'deal sends',f:'#4a3b10'},
-         {v:dOff,l:'offers received',f:'#4a3b10'},
+         {v:(dlOk?outN:'\u2014'),l:'sent or listed',s:(!dlOk?'checked since Oct 1':phN?pc(outN,phN)+' of '+phN:''),f:'#4a3b10'},
+         {v:(dlOk?ofrN:'\u2014'),l:'got an offer',s:(!dlOk?'checked since Oct 1':outN?pc(ofrN,outN)+' of '+outN:''),f:'#4a3b10'},
          {v:(walkNone?'\u2014':dWalk),l:'walkthroughs',s:walkNote,f:'#4a3b10'},
          {v:dCx,l:'cancelled',f:'#4a3b10'},
          {v:dAsn,l:'assigned',f:'#4a3b10'},
