@@ -107,7 +107,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 // owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
-var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail','ratiostd']};
+var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail','ratiostd','race','inputs','teamtime']};
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -147,10 +147,10 @@ function buildTabs(){
    +((ROLE==='owner'||(ROLE==='rep'&&ME==='BT Bendu'))?'<button id="tb_dialer" onclick="nav(\'dialer\')"><span class="ic">\u260e\ufe0f</span>Dialer</button>':'')
    +'<button id="tb_cmd" onclick="nav(\'cmd\')"><span class="ic">\ud83d\udcca</span>KPIs</button>'
    +(hid('bot')?'':'<button id="tb_bot" onclick="nav(\'bot\')"><span class="ic">\ud83e\udd16</span>Bot</button>')
-   +'<button id="tb_race" onclick="nav(\'race\')"><span class="ic">\ud83c\udfc1</span>Compete</button>'
+   +(hid('race')?'':'<button id="tb_race" onclick="nav(\'race\')"><span class="ic">\ud83c\udfc1</span>Compete</button>')
    
    +(ROLE==='owner'?'<button id="tb_owner" onclick="nav(\'owner\')"><span class="ic">\ud83d\udc51</span>Owner</button>':'')
-   +'<button id="tb_inputs" onclick="nav(\'inputs\')"><span class="ic">\u2699\ufe0f</span>Inputs</button>';
+   +(hid('inputs')?'':'<button id="tb_inputs" onclick="nav(\'inputs\')"><span class="ic">\u2699\ufe0f</span>Inputs</button>');
   document.getElementById('tabbar').innerHTML=t;
   document.getElementById('roleBadge').style.display=ROLE==='owner'?'inline-block':'none';
   if(EMBED_NIC){var tbB=document.getElementById('tb_bot');if(tbB)tbB.style.display='none';var tbI=document.getElementById('tb_inputs');if(tbI)tbI.style.display='none';}
@@ -215,7 +215,7 @@ function callBarStart(){
   setInterval(callBarRender,15e3);  // countdown flips to red on time
 }
 function nav(v){
-  if(v==='goal'&&hid('goal'))v='earn'; if(v==='bot'&&hid('bot'))v='today';
+  if(v==='goal'&&hid('goal'))v='earn'; if(hid(v))v='today';
   var tt=document.getElementById('appTitle');
   if(tt){
     if(v==='today'){
@@ -423,6 +423,7 @@ function closedStats(from){
 /* ============ RENDER ============ */
 function render(){renderScript();renderToday();renderGoal();renderCommand();renderBot();renderEarnings();renderRace();renderMetrics();renderInputs();renderOwner()}
 function renderRace(){
+  if(hid('race'))return;
   var el=document.getElementById('v_race'); if(!el)return;
   var m=monthStart();
   var reps=D.reps||[];
@@ -1085,6 +1086,7 @@ function renderEarnings(){
    +(yr>1?'<div class="sm" style="margin-top:8px;color:var(--gold)">Year '+yr+': target holds at '+fmt$(RAMP[11])+' a month. Personal and team bonuses are not set yet \u2014 they will show here once Nic adds them.</div>':'')
    +(simple?'':'<div class="sm mut" style="margin-top:6px">CONTRACTS = signed this month. Deals take ~40 days contract \u2192 close, so this month\u2019s contracts fund next month\u2019s target.</div>')+'</div>';
   if(!hid('stdcard'))h+=stdCard();
+  if(hid('inputs'))h+='<div class="card"><button class="btn mut" onclick="logOut()">Log out</button></div>';
 
   el.innerHTML=paySwitcher('earn')+h;
 }
@@ -2238,6 +2240,7 @@ function renderMetrics(){
 
   var lc=[],cc=[],lcl=[];
   D.leads.forEach(function(l){
+    if(hid('teamtime')&&repOf(l)!==ME)return; // only her own deals
     if(l.contracted_on)lc.push([(l.created_at||'').slice(0,10),l.contracted_on]);
     if(l.deal_id){var cl=stageMoveOn(l.deal_id,'Closed');
       if(cl&&l.contracted_on)cc.push([l.contracted_on,cl]);
@@ -2509,6 +2512,7 @@ function renderOwner(){
 }
 
 function renderInputs(){
+  if(hid('inputs'))return;
   var ks=[['dials_day','Rep dials / day',117],['convos_day','Rep convos / day',19],['talkmin_day','Rep talk min / day (165 = 2h 45m)',165],['offers_day','Rep offers / day',6],['contracts_day','Rep contracts / day',1],['contracts_month','Team contracts / month (pace)',6]];
   if(ROLE==='owner')ks.push(['avgfee','Avg fee per CLOSED deal ($)',10000],['close_rate','% of contracts that close',35],['fee_realization','% of projected fee actually collected',65],['fx','USD → CAD rate',1.38]);
   var h='<div class="card"><h2>🎯 Targets</h2>'+ks.map(function(k){return '<label>'+k[1]+'</label><input id="t_'+k[0]+'" type="number" value="'+T(k[0],k[2])+'">'}).join('')
