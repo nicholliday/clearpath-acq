@@ -107,7 +107,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 // owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
-var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail']};
+var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail','ratiostd']};
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -2193,8 +2193,10 @@ function renderMetrics(){
   var avgCommClose=m.closed?fmt$(Math.round(m.earned/m.closed)):'—';
   var stdComm=fmt$(Math.round(commissionOf(STD.avgFee)));
   h+='<div class="card"><h2>🔀 Ratios — step by step'+(isM?'':' <span class="sm mut">(total effort)</span>')+'</h2>'
-   +'<div class="sm mut" style="margin:-2px 0 6px">'+(isM?'Green = at or better than standard (within 5%) \u00b7 red = 10%+ worse.':'All pipelines combined \u2014 standards hidden (they\u2019re Meta benchmarks).')+'</div>';
+   +'<div class="sm mut" style="margin:-2px 0 6px">'+(hid('ratiostd')?'Your own numbers, step by step.':isM?'Green = at or better than standard (within 5%) \u00b7 red = 10%+ worse.':'All pipelines combined \u2014 standards hidden (they\u2019re Meta benchmarks).')+'</div>';
+  var noStd=hid('ratiostd'); // her own ratios, no preset standards or scoring
   function stCol(v,s,dir){
+    if(noStd)return '';
     if(v==null||!s)return '';
     var r=v/s;
     if(dir==='low'){ if(r<=1.05)return 'var(--green)'; if(r>1.10)return 'var(--red)'; }
@@ -2203,7 +2205,7 @@ function renderMetrics(){
   }
   function crow(lbl,vDisp,vNum,std,dir,stdDisp){
     var col=stCol(vNum,std,dir);
-    return '<div class="row sm" style="padding:5px 0;border-bottom:1px solid var(--line)"><span class="mut">'+lbl+'</span><span style="text-align:right"><b'+(col?' style="color:'+col+'"':'')+'>'+vDisp+'</b>'+(stdDisp?' <span class="sm mut">\u00b7 standard '+stdDisp+'</span>':'')+'</span></div>';
+    return '<div class="row sm" style="padding:5px 0;border-bottom:1px solid var(--line)"><span class="mut">'+lbl+'</span><span style="text-align:right"><b'+(col?' style="color:'+col+'"':'')+'>'+vDisp+'</b>'+(stdDisp&&!noStd?' <span class="sm mut">\u00b7 standard '+stdDisp+'</span>':'')+'</span></div>';
   }
   var vDC=vC?vD/vC:null, vCT=vC?vT/vC:null, vTO=vO?vT/vO:null,
       vOC=vCt?vO/vCt:null, vAC=vAs?vCl/vAs:null,
@@ -2223,6 +2225,7 @@ function renderMetrics(){
   window._M=m;
   var stages=[['Net leads','net'],['Leads claimed','claimed'],['Dials','dials'],['Convos','convos'],['Talk time (min)','talk'],['Offers','offers'],['Contracts','contracts'],['Assigned','assigned'],['Closed','closed']];
   window._STDC={net:STD.leadsPerContract,claimed:null,dials:Math.round(STD.offersPerContract*STD.convosPerOffer*STD.dialsPerConvo),convos:Math.round(STD.offersPerContract*STD.convosPerOffer*10)/10,talk:Math.round(STD.offersPerContract*STD.convosPerOffer*STD.talkPerConvo),offers:STD.offersPerContract,contracts:1,assigned:null,closed:STD.closeRate};
+  if(noStd)window._STDC={};
   function opts(sel){return stages.map(function(s){return '<option value="'+s[1]+'"'+(s[1]===sel?' selected':'')+'>'+s[0]+'</option>'}).join('')}
   if(!window._PF)window._PF='convos'; if(!window._PT)window._PT='contracts';
   h+='<div class="card"><h2>🔎 Ratio finder</h2>'
