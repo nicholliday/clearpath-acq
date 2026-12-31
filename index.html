@@ -379,6 +379,12 @@ async function loadAll(){
   D.mphones={};(r[11].data||[]).forEach(function(x){D.mphones[x.phone]=1});
   D.mcontacts={};(r[12].data||[]).forEach(function(x){D.mcontacts[x.contact_id]=1});
   D.targets={};r[3].data.forEach(function(t){D.targets[t.key]=Number(t.value)});
+  // owner preview of a new rep: show only what that rep's own login is allowed to load
+  if(PREVIEW_REP&&ROLE==='rep'&&ME===PREVIEW_REP){
+    D.reps=[ME];D.leads=D.leads.filter(function(l){return l.rep===ME});D.offers=D.offers.filter(function(o){return o.rep===ME});D.act=D.act.filter(function(a){return a.rep===ME});
+    var _dl={};D.leads.forEach(function(l){if(l.deal_id)_dl[l.deal_id]=1});D.ddeals=D.ddeals.filter(function(d){return _dl[d.id]});D.dhist=D.dhist.filter(function(d){return _dl[d.deal_id]});
+    D.spend=[];D.master=[];D.mexp=[];D.mphones={};D.mcontacts={};
+  }
   if(D.targets.owner_goal!=null)D.ownerGoal=D.targets.owner_goal;
   if(D.targets.owner_fallout!=null)D.ownerFallout=D.targets.owner_fallout;
   render();
