@@ -107,7 +107,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 // owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
-var REP_HIDE={'Samantha Hutchinson':['goal','bot']};
+var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard']};
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -1083,7 +1083,7 @@ function renderEarnings(){
   h+='</table>'
    +(yr>1?'<div class="sm" style="margin-top:8px;color:var(--gold)">Year '+yr+': target holds at '+fmt$(RAMP[11])+' a month. Personal and team bonuses are not set yet \u2014 they will show here once Nic adds them.</div>':'')
    +'<div class="sm mut" style="margin-top:6px">CONTRACTS = signed this month. Deals take ~40 days contract \u2192 close, so this month\u2019s contracts fund next month\u2019s target.</div></div>';
-  h+=stdCard();
+  if(!hid('stdcard'))h+=stdCard();
 
   el.innerHTML=paySwitcher('earn')+h;
 }
