@@ -108,6 +108,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
 var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail','ratiostd','race','inputs','teamtime']};
+var TEAM_DIALS={'Samantha Hutchinson':1}; // these reps see everyone's dials for today on the Today screen (Nic, Dec 31)
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -376,6 +377,8 @@ async function loadAll(){
   D.firstCall={};
   try{var fc=await fetchAll('acq_lead_first_call','lead_id,first_call_at,first_call_rep',['lead_id']);
       if(!fc.error)(fc.data||[]).forEach(function(x){D.firstCall[x.lead_id]={at:x.first_call_at,rep:x.first_call_rep}});}catch(e){}
+  D.teamDials=null;
+  if(ROLE==='rep'&&TEAM_DIALS[ME]){try{var td=await db.rpc('acq_team_dials_today');if(!td.error&&td.data)D.teamDials=td.data}catch(e){}}
   D.mphones={};(r[11].data||[]).forEach(function(x){D.mphones[x.phone]=1});
   D.mcontacts={};(r[12].data||[]).forEach(function(x){D.mcontacts[x.contact_id]=1});
   D.targets={};r[3].data.forEach(function(t){D.targets[t.key]=Number(t.value)});
@@ -545,6 +548,16 @@ function renderToday(){
   ];
   function renderRow(row,ri){
     var label=row[0], key=row[1], target=row[2], fmtFn=row[3];
+    if(key==='dials'&&D.teamDials&&D.teamDials.length){
+      var td=D.teamDials.map(function(x){return {rep:x.rep,n:Number(x.dials)||0}}).sort(function(a,b){return (b.rep===ME)-(a.rep===ME)||(/^Nic/i.test(b.rep)-/^Nic/i.test(a.rep))||(a.rep<b.rep?-1:1)});
+      var top=Math.max.apply(null,td.map(function(x){return x.n}));
+      h+='<div style="'+(ri>0?'border-top:1px solid var(--line);':'')+'padding:22px 0;flex:1;display:flex;flex-direction:column;justify-content:center">'
+       +'<div style="text-align:center;font-size:13px;letter-spacing:.14em;font-weight:800;color:var(--mut);margin-bottom:14px">'+label+'</div>'
+       +'<div style="display:flex;align-items:baseline;'+colGap+'">'+td.map(function(x){
+          return '<div style="flex:1;min-width:0;text-align:center"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:var(--gold);margin-bottom:8px">'+esc(x.rep.split(' ')[0]).toUpperCase()+'</div><span style="font-size:min(12vw,84px);font-weight:800;line-height:1;color:var(--text)">'+x.n+'</span>'+(x.n===top&&top>0?' <span style="font-size:18px">\uD83D\uDC51</span>':'')+'</div>';
+        }).join('')+'</div></div>';
+      return;
+    }
     var vals=reps.map(function(rp){return stats[rp][key]}); // talk is in minutes here
     var best=Math.max.apply(null,vals);
     var teamV=vals.reduce(function(a,b){return a+b},0);
