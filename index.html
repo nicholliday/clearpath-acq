@@ -104,6 +104,8 @@ var ME=localStorage.getItem('cp_acq_me')||null;
 // embedded owner mode: open as rep Nic without touching saved logins
 var EMBED_NIC=(location.hash==='#repnic');
 if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
+// owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
+var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
 var LOGIN_URL='https://voitbqpvynbvlibuzxbz.supabase.co/functions/v1/acq-login';
@@ -112,6 +114,7 @@ function applySession(sess){
   var am=(sess&&sess.user&&sess.user.app_metadata)||{};
   if(!am.acq_role)return false;
   if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';return true;}
+  if(PREVIEW_REP&&am.acq_role==='owner'){ROLE='rep';ME=PREVIEW_REP;return true;}
   ROLE=am.acq_role;
   if(ROLE==='rep'){ME=am.acq_name||null;localStorage.setItem('cp_acq_me',ME||'');}
   else{ME=localStorage.getItem('cp_acq_me')||null;}
