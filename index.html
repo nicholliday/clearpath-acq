@@ -108,7 +108,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
 var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail','ratiostd','race','inputs','teamtime']};
-var TEAM_DIALS={'Samantha Hutchinson':1}; // these reps see everyone's dials for today on the Today screen (Nic, Dec 31)
+var TEAM_BOARD={'Samantha Hutchinson':1}; // limited reps who still get the full team Today screen (Nic, Dec 31)
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -377,16 +377,25 @@ async function loadAll(){
   D.firstCall={};
   try{var fc=await fetchAll('acq_lead_first_call','lead_id,first_call_at,first_call_rep',['lead_id']);
       if(!fc.error)(fc.data||[]).forEach(function(x){D.firstCall[x.lead_id]={at:x.first_call_at,rep:x.first_call_rep}});}catch(e){}
-  D.teamDials=null;
-  if(ROLE==='rep'&&TEAM_DIALS[ME]){try{var td=await db.rpc('acq_team_dials_today');if(!td.error&&td.data)D.teamDials=td.data}catch(e){}}
   D.mphones={};(r[11].data||[]).forEach(function(x){D.mphones[x.phone]=1});
   D.mcontacts={};(r[12].data||[]).forEach(function(x){D.mcontacts[x.contact_id]=1});
   D.targets={};r[3].data.forEach(function(t){D.targets[t.key]=Number(t.value)});
-  // owner preview of a new rep: show only what that rep's own login is allowed to load
-  if(PREVIEW_REP&&ROLE==='rep'&&ME===PREVIEW_REP){
-    D.reps=[ME];D.leads=D.leads.filter(function(l){return l.rep===ME});D.offers=D.offers.filter(function(o){return o.rep===ME});D.act=D.act.filter(function(a){return a.rep===ME});
-    var _dl={};D.leads.forEach(function(l){if(l.deal_id)_dl[l.deal_id]=1});D.ddeals=D.ddeals.filter(function(d){return _dl[d.id]});D.dhist=D.dhist.filter(function(d){return _dl[d.deal_id]});
-    D.spend=[];D.master=[];D.mexp=[];D.mphones={};D.mcontacts={};
+  // limited rep with the team Today screen: add the team's numbers (no seller details) so Today looks the same for everyone.
+  // The owner preview runs the same steps, so it shows exactly what her own login shows.
+  if(ROLE==='rep'&&TEAM_BOARD[ME]){
+    try{
+      var tb=await db.rpc('acq_team_board');
+      if(!tb.error&&tb.data){
+        var B=tb.data;
+        D.leads=D.leads.filter(function(l){return l.rep===ME}).concat((B.leads||[]).filter(function(x){return x.source!=='Duplicate'&&x.rep!==ME}));
+        D.offers=D.offers.filter(function(o){return o.rep===ME}).concat((B.offers||[]).filter(function(o){return o.rep!==ME}));
+        D.act=B.act||[];
+        if(B.reps&&B.reps.length)D.reps=B.reps;
+        D.mcontacts['_meta']=1;
+      }
+    }catch(e){}
+    var _dl={};D.leads.forEach(function(l){if(l.rep===ME&&l.deal_id)_dl[l.deal_id]=1});D.ddeals=D.ddeals.filter(function(d){return _dl[d.id]});D.dhist=D.dhist.filter(function(d){return _dl[d.deal_id]});
+    D.spend=[];D.master=[];D.mexp=[];
   }
   if(D.targets.owner_goal!=null)D.ownerGoal=D.targets.owner_goal;
   if(D.targets.owner_fallout!=null)D.ownerFallout=D.targets.owner_fallout;
@@ -576,12 +585,6 @@ function renderToday(){
         var pb=(PRSBY[rp]||{})[key];
         if(pb&&pb.v)metaBits.push('\ud83c\udfc6 best '+(fmtFn?fmtFn(pb.v):pb.v));
         var metaTag=metaBits.length?'<div style="font-size:11px;color:var(--mut);margin-top:8px">'+metaBits.join(' \u00b7 ')+'</div>':'';
-        if(key==='dials'&&D.teamDials){
-          // teammates' dials sit under hers, same single-column layout as every other row
-          metaTag+='<div style="display:flex;justify-content:center;gap:36px;margin-top:18px">'+D.teamDials.filter(function(x){return x.rep!==ME}).sort(function(a,b){return /^Nic/i.test(b.rep)-/^Nic/i.test(a.rep)}).map(function(x){
-            return '<div><div style="font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--gold)">'+esc(x.rep.split(' ')[0]).toUpperCase()+'</div><div style="font-size:30px;font-weight:800;line-height:1.25">'+(Number(x.dials)||0)+'</div></div>';
-          }).join('')+'</div>';
-        }
         var numStyle;
         if(pctR==null){numStyle='color:'+(lead?'var(--gold)':'var(--text)');}
         else if(pctR>=100){numStyle='color:var(--green)';}
