@@ -106,6 +106,9 @@ var EMBED_NIC=(location.hash==='#repnic');
 if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 // owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
+// sections hidden for a given rep (Nic, Dec 30)
+var REP_HIDE={'Samantha Hutchinson':['goal','bot']};
+function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
 var LOGIN_URL='https://voitbqpvynbvlibuzxbz.supabase.co/functions/v1/acq-login';
@@ -140,10 +143,10 @@ async function tryPass(){
 function buildTabs(){
   var t='<button id="tb_script" onclick="nav(\'script\')"><span class="ic">\ud83d\udcdc</span>Script</button>'
    +'<button id="tb_today" onclick="nav(\'today\')"><span class="ic">\u2600\ufe0f</span>Today</button>'
-   +'<button id="tb_goal" onclick="nav(\'goal\')"><span class="ic">\ud83c\udfaf</span>'+((ROLE==='owner'||EMBED_NIC)?'Goal Hitter':'Goals & Pay')+'</button>'
+   +(hid('goal')?'<button id="tb_goal" onclick="nav(\'earn\')"><span class="ic">\ud83d\udcb0</span>Pay</button>':'<button id="tb_goal" onclick="nav(\'goal\')"><span class="ic">\ud83c\udfaf</span>'+((ROLE==='owner'||EMBED_NIC)?'Goal Hitter':'Goals & Pay')+'</button>')
    +((ROLE==='owner'||(ROLE==='rep'&&ME==='BT Bendu'))?'<button id="tb_dialer" onclick="nav(\'dialer\')"><span class="ic">\u260e\ufe0f</span>Dialer</button>':'')
    +'<button id="tb_cmd" onclick="nav(\'cmd\')"><span class="ic">\ud83d\udcca</span>KPIs</button>'
-   +'<button id="tb_bot" onclick="nav(\'bot\')"><span class="ic">\ud83e\udd16</span>Bot</button>'
+   +(hid('bot')?'':'<button id="tb_bot" onclick="nav(\'bot\')"><span class="ic">\ud83e\udd16</span>Bot</button>')
    +'<button id="tb_race" onclick="nav(\'race\')"><span class="ic">\ud83c\udfc1</span>Compete</button>'
    
    +(ROLE==='owner'?'<button id="tb_owner" onclick="nav(\'owner\')"><span class="ic">\ud83d\udc51</span>Owner</button>':'')
@@ -212,6 +215,7 @@ function callBarStart(){
   setInterval(callBarRender,15e3);  // countdown flips to red on time
 }
 function nav(v){
+  if(v==='goal'&&hid('goal'))v='earn'; if(v==='bot'&&hid('bot'))v='today';
   var tt=document.getElementById('appTitle');
   if(tt){
     if(v==='today'){
@@ -985,7 +989,7 @@ function stdCard(){
       +'<td style="text-align:right;color:var(--mut)">'+day+'</td></tr>';
   }
   return '<div class="card"><h2>\uD83C\uDFC6 The $20K CAD / Month Closer</h2>'
-   +'<div class="sm mut" style="margin:-4px 0 8px">Same math as your Goal Hitter: '+Math.round(closeRateNow()*100)+'% of contracts close, fees land at '+Math.round(feeRealNow()*100)+'% of projection.</div>'
+   +'<div class="sm mut" style="margin:-4px 0 8px">'+(hid('goal')?'Based on: ':'Same math as your Goal Hitter: ')+Math.round(closeRateNow()*100)+'% of contracts close, fees land at '+Math.round(feeRealNow()*100)+'% of projection.</div>'
    +'<table><tr><th></th><th style="text-align:right">MONTHLY</th><th style="text-align:right">DAILY ('+wd+' DAYS)</th></tr>'
    +r('\uD83D\uDCB5 Assignment fees closed',fmt$(P.funded),'',true)
    +r('\uD83D\uDCC8 Projected fees to lock',fmt$(P.locked),'',true)
@@ -1103,7 +1107,7 @@ function setMetRep(r){MET_REP=r||null;render();}
 function setMetView(v){MET_VIEW=v;render();if(typeof renderGoal==='function')try{renderGoal()}catch(e){}}
 // Goal Hitter + Comp Plan live in ONE section: this pill flips between them.
 function paySwitcher(active){
-  if(ROLE==='owner'||EMBED_NIC) return '';
+  if(ROLE==='owner'||EMBED_NIC||hid('goal')) return '';
   function b(k,label){var on=(k===active);return '<span onclick="nav(\''+k+'\')" style="flex:1;text-align:center;padding:9px 10px;border-radius:9px;font-size:13px;cursor:pointer;'+(on?'background:var(--gold);color:#0B1220;font-weight:800':'color:var(--mut);font-weight:600')+'">'+label+'</span>'}
   return '<div style="display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;border:1px solid var(--line);margin-bottom:12px">'
    +b('goal','\uD83C\uDFAF Goal Hitter')+b('earn','\uD83D\uDCB0 Comp Plan')+'</div>';
@@ -1802,7 +1806,7 @@ function renderScript(){
   el.innerHTML=h;
 }
 function renderBot(){
-  var el=document.getElementById('v_bot');if(!el)return;
+  var el=document.getElementById('v_bot');if(!el)return;if(hid('bot')){el.innerHTML='';return}
   var h='<div class="card" style="text-align:center;padding:34px 16px">'
    +'<div style="font-size:56px">\ud83e\udd16</div>'
    +'<h2 style="margin-top:8px">Nic Acq Bot Trainer</h2>'
@@ -1837,7 +1841,7 @@ function renderCommand(){
   el.innerHTML=h;
 }
 function renderGoal(){
-  var el=document.getElementById('v_goal');if(!el)return;
+  var el=document.getElementById('v_goal');if(!el)return;if(hid('goal')){el.innerHTML='';return}
   var PR=payReps();if(!PR.length)PR=D.reps;
   var viewer=ME||OWNER_REP;
   var isOwnerView=(ROLE==='owner')||EMBED_NIC; // embedded Nic = revenue goal, not commission
@@ -2505,7 +2509,7 @@ function renderInputs(){
   if(ROLE==='owner')ks.push(['avgfee','Avg fee per CLOSED deal ($)',10000],['close_rate','% of contracts that close',35],['fee_realization','% of projected fee actually collected',65],['fx','USD → CAD rate',1.38]);
   var h='<div class="card"><h2>🎯 Targets</h2>'+ks.map(function(k){return '<label>'+k[1]+'</label><input id="t_'+k[0]+'" type="number" value="'+T(k[0],k[2])+'">'}).join('')
    +'<button class="btn g big" onclick="saveTargets()">Save targets</button></div>';
-  h+='<div class="card"><h2>\ud83d\udc4b Your account</h2><div class="sm">Signed in as <b>'+(ROLE==='owner'?'Owner':esc(ME||'?'))+'</b>'+(ROLE==='rep'?' \u2014 your Goal Hitter and Comp Plan are personal to you.':'')+'</div><button class="btn mut" onclick="logOut()">Log out</button></div>'
+  h+='<div class="card"><h2>\ud83d\udc4b Your account</h2><div class="sm">Signed in as <b>'+(ROLE==='owner'?'Owner':esc(ME||'?'))+'</b>'+(ROLE==='rep'?(hid('goal')?' \u2014 your Comp Plan is personal to you.':' \u2014 your Goal Hitter and Comp Plan are personal to you.'):'')+'</div><button class="btn mut" onclick="logOut()">Log out</button></div>'
    +(ROLE==='owner'?'<div class="card"><h2>👥 Reps</h2><div class="sm mut" style="margin-bottom:8px">Boards, lead assignment, and the calculator use this list.</div>'
    +D.reps.map(function(rp){return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(rp)+'</span>'+(ROLE==='owner'?'<button class="btn d" onclick="delRep(\''+esc(rp)+'\')">✕</button>':'')+'</div>'}).join('')
    +(ROLE==='owner'?'<input id="nr_name" placeholder="New rep name"><button class="btn g" onclick="addRep()">+ Add rep</button>':'')

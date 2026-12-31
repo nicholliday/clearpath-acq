@@ -13,5 +13,7 @@
 <!-- Samantha's own link. Opens the same acq app; her passcode decides what she sees. -->
 <style>html,body{margin:0;height:100%;background:#0B1220;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
 </head>
-<body><iframe src="../index.html" title="Clear Path Acq" allow="clipboard-read; clipboard-write; microphone"></iframe></body>
+<body><iframe id="app" title="Clear Path Acq" allow="clipboard-read; clipboard-write; microphone"></iframe>
+<script>/* always load the newest app; if the owner logs in here, it shows Samantha's screen */
+document.getElementById("app").src="../index.html?t="+Date.now()+"#preview-samantha";</script></body>
 </html>
