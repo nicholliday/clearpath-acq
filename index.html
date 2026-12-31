@@ -107,7 +107,7 @@ if(EMBED_NIC){ROLE='rep';ME='Nic Holliday';}
 // owner-only preview: #preview-samantha shows a rep's screen from the owner's own login, saved logins untouched
 var PREVIEW_REP=({'#preview-samantha':'Samantha Hutchinson'})[location.hash]||null;
 // sections hidden for a given rep (Nic, Dec 30)
-var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard']};
+var REP_HIDE={'Samantha Hutchinson':['goal','bot','stdcard','rampdetail']};
 function hid(k){return ROLE==='rep'&&(REP_HIDE[ME]||[]).indexOf(k)>=0}
 
 // Real login (Sep 2026): the passcode is checked on the server, which hands back a secure session.
@@ -1064,7 +1064,8 @@ function renderEarnings(){
   var yrBtns='<div style="display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px;border:1px solid var(--line);margin:0 0 10px">';
   for(var y=1;y<=5;y++){yrBtns+='<span onclick="setRampYear('+y+')" style="flex:1;text-align:center;padding:6px 4px;border-radius:8px;font-size:12px;cursor:pointer;'+(y===yr?'background:var(--gold);color:#0B1220;font-weight:800':'color:var(--mut)')+'">Year '+y+(y===curYear?' \u2022':'')+'</span>'}
   yrBtns+='</div>';
-  h+='<div class="card"><h2>\uD83D\uDCC8 Ramp Up</h2>'+yrBtns+'<table><tr><th>MONTH</th><th>CONTRACTS</th><th>ASSIGNMENTS</th><th>CAD COMISSION</th><th>HIT +2%</th></tr>';
+  var simple=hid('rampdetail'); // month, assignments and commission only
+  h+='<div class="card"><h2>\uD83D\uDCC8 Ramp Up</h2>'+yrBtns+'<table><tr><th>MONTH</th>'+(simple?'<th style="text-align:right">ASSIGNMENTS</th><th style="text-align:right">CAD COMMISSION</th></tr>':'<th>CONTRACTS</th><th>ASSIGNMENTS</th><th>CAD COMISSION</th><th>HIT +2%</th></tr>');
   var perClose=closeRateNow()*T('avgfee',STD.avgFee); // expected $ closed per contract locked
   for(var i=0;i<12;i++){
     var n=(yr-1)*12+i+1;                       // the rep's Nth month on the plan
@@ -1074,15 +1075,15 @@ function renderEarnings(){
     var lockN=perClose>0?Math.ceil(feedTarget/perClose):0;
     h+='<tr style="'+(cur?'background:rgba(212,175,55,.12);font-weight:800':'')+'">'
      +'<td>'+n+' <span class="sm mut">'+rampMonthLabel(rep,n)+'</span>'+(cur?' \u25C0':'')+'</td>'
-     +'<td style="text-align:right;color:var(--gold)"><b>'+lockN+'</b></td>'
+     +(simple?'':'<td style="text-align:right;color:var(--gold)"><b>'+lockN+'</b></td>')
      +'<td style="text-align:right">'+fmt$(tv)+'</td>'
      +'<td style="text-align:right">'+fmt$(Math.round(baseCAD(tv)))+'</td>'
-     +'<td style="text-align:right;color:var(--green)">'+fmt$(Math.round(hitCAD(tv)))+'</td>'
+     +(simple?'':'<td style="text-align:right;color:var(--green)">'+fmt$(Math.round(hitCAD(tv)))+'</td>')
      +'</tr>';
   }
   h+='</table>'
    +(yr>1?'<div class="sm" style="margin-top:8px;color:var(--gold)">Year '+yr+': target holds at '+fmt$(RAMP[11])+' a month. Personal and team bonuses are not set yet \u2014 they will show here once Nic adds them.</div>':'')
-   +'<div class="sm mut" style="margin-top:6px">CONTRACTS = signed this month. Deals take ~40 days contract \u2192 close, so this month\u2019s contracts fund next month\u2019s target.</div></div>';
+   +(simple?'':'<div class="sm mut" style="margin-top:6px">CONTRACTS = signed this month. Deals take ~40 days contract \u2192 close, so this month\u2019s contracts fund next month\u2019s target.</div>')+'</div>';
   if(!hid('stdcard'))h+=stdCard();
 
   el.innerHTML=paySwitcher('earn')+h;
